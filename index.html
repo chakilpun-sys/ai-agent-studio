@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#07090e" />
   <link rel="manifest" href="./manifest.json" />
-  <title>AI Agent Studio v4.5 — Autonomous PWA</title>
+  <title>AI Agent Studio v4.6 — Autonomous PWA</title>
   <style>
     * {
       box-sizing: border-box;
@@ -339,15 +339,15 @@
               <input type="range" id="voiceVolSlider" min="0" max="1" step="0.05" value="1" />
             </div>
             <div class="slider-row">
-              <div class="slider-header"><span>🎵 Volume BGM & SFX</span><span id="bgmVolVal">35%</span></div>
-              <input type="range" id="bgmVolSlider" min="0" max="1" step="0.05" value="0.35" />
+              <div class="slider-header"><span>🎵 Volume BGM</span><span id="bgmVolVal">30%</span></div>
+              <input type="range" id="bgmVolSlider" min="0" max="1" step="0.05" value="0.3" />
             </div>
           </div>
         </div>
       </details>
     </div>
 
-    <div class="version-footer">AI Agent Studio v4.5 • PWA Auto-Update Build</div>
+    <div class="version-footer">AI Agent Studio v4.6 • PWA Auto-Update Build</div>
   </div>
 
   <script>
@@ -547,7 +547,7 @@ Balas HANYA JSON murni:
     });
 
     // ==========================================
-    // 1. MESIN AUDIO MODERN (ANTI-80AN + DUCKING + REKAM UTUH)
+    // 1. MESIN AUDIO HARMONIS + NARATOR + SINKRONISASI
     // ==========================================
     let audioCtx = null;
     let masterDest = null;
@@ -556,10 +556,11 @@ Balas HANYA JSON murni:
     let bgmAudioEl = null;
     let narrationAudioEl = null;
     let narrationMediaSource = null;
-    let sfxPopUrl = null;
-    let sfxWhipUrl = null;
     let detectedMood = 'satire';
     let hasValidNarrationVoice = false;
+    let useSpeechFallback = false;
+    let speechSceneIdx = 0;
+    let speechBoundaryTime = 0;
     let socialMetadata = { title: '', description: '', hashtags: '' };
 
     async function ensureAudioGraphReady() {
@@ -586,10 +587,10 @@ Balas HANYA JSON murni:
     function applyBgmDucking(isDucking) {
       if (!bgmGainNode || !audioCtx) return;
       const baseVol = parseFloat(bgmVolSlider.value);
-      const targetVol = isDucking ? baseVol * 0.42 : baseVol;
+      const targetVol = isDucking ? baseVol * 0.38 : baseVol;
       const now = audioCtx.currentTime;
       bgmGainNode.gain.cancelScheduledValues(now);
-      bgmGainNode.gain.setTargetAtTime(targetVol, now, 0.08);
+      bgmGainNode.gain.setTargetAtTime(targetVol, now, 0.12);
     }
 
     voiceVolSlider.addEventListener('input', () => {
@@ -599,7 +600,7 @@ Balas HANYA JSON murni:
 
     bgmVolSlider.addEventListener('input', () => {
       document.getElementById('bgmVolVal').textContent = `${Math.round(bgmVolSlider.value * 100)}%`;
-      applyBgmDucking(Boolean(narrationAudioEl && !narrationAudioEl.paused && !narrationAudioEl.ended));
+      applyBgmDucking(Boolean(hasValidNarrationVoice && narrationAudioEl && !narrationAudioEl.paused && !narrationAudioEl.ended));
     });
 
     function renderSamplesToWavUrl(samples, sampleRate = 24000) {
@@ -631,74 +632,51 @@ Balas HANYA JSON murni:
       return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
     }
 
-    // BGM Modern Bertekstur Lembut (Bukan Chip 80-an Kaku)
-    async function buildModernBgmAndSfx(mood) {
+    // BGM Harmonis Mengalir (Major 7th / Add9 Warm Pad + Soft Bell)
+    async function buildHarmoniousBgm(mood) {
       await ensureAudioGraphReady();
       const sr = 24000;
-
-      // SFX transisi lembut & tidak melengking
-      const popSamples = new Float32Array(Math.floor(sr * 0.14));
-      for (let i = 0; i < popSamples.length; i++) {
-        const t = i / sr;
-        const env = Math.sin((t / 0.14) * Math.PI) * Math.exp(-t * 14);
-        const freq = 240 + (1 - Math.exp(-t * 25)) * 220;
-        popSamples[i] = Math.sin(2 * Math.PI * freq * t) * env * 0.24;
-      }
-      if (sfxPopUrl) URL.revokeObjectURL(sfxPopUrl);
-      sfxPopUrl = renderSamplesToWavUrl(popSamples, sr);
-
-      const whipSamples = new Float32Array(Math.floor(sr * 0.22));
-      let lp = 0;
-      for (let i = 0; i < whipSamples.length; i++) {
-        const t = i / sr;
-        const env = Math.sin((t / 0.22) * Math.PI);
-        const white = (Math.random() * 2 - 1);
-        lp = lp * 0.86 + white * 0.14;
-        const sub = Math.sin(2 * Math.PI * (120 + Math.sin((t / 0.22) * Math.PI) * 90) * t) * 0.35;
-        whipSamples[i] = (lp * 0.55 + sub) * env * 0.26;
-      }
-      if (sfxWhipUrl) URL.revokeObjectURL(sfxWhipUrl);
-      sfxWhipUrl = renderSamplesToWavUrl(whipSamples, sr);
-
-      // BGM Modern: Pad akor halus + bass hangat (8 detik mulus)
-      const loopSec = 8.0;
+      const loopSec = 9.6;
       const bgmSamples = new Float32Array(Math.floor(sr * loopSec));
-      const chordSets = {
+
+      // Progresi akor harmonis (4 bar x 2.4 detik)
+      const progressions = {
         satire: [
-          [146.83, 220.00, 261.63, 329.63], // Dm7 hangat
+          [130.81, 196.00, 246.94, 293.66], // Cmaj9 hangat mengalir
           [110.00, 164.81, 220.00, 261.63], // Am7
-          [130.81, 196.00, 246.94, 329.63], // Cmaj7
-          [196.00, 246.94, 293.66, 392.00]  // G6
+          [87.31, 130.81, 196.00, 220.00],  // Fadd9
+          [98.00, 146.83, 196.00, 246.94]   // G6
         ],
         kids: [
-          [261.63, 329.63, 392.00, 523.25], // C major ceria lembut
+          [261.63, 329.63, 392.00, 493.88], // Cmaj7 lembut ceria
+          [196.00, 246.94, 293.66, 392.00], // G
           [220.00, 261.63, 329.63, 440.00], // Am
-          [174.61, 220.00, 261.63, 349.23], // F
-          [196.00, 246.94, 293.66, 392.00]  // G
+          [174.61, 220.00, 261.63, 329.63]  // Fmaj7
         ],
         mystery: [
-          [110.00, 164.81, 207.65], // Am gelap halus
-          [103.83, 155.56, 196.00], // Ab
-          [98.00, 146.83, 196.00],  // G
-          [82.41, 123.47, 164.81]   // E rendah
+          [110.00, 164.81, 220.00, 246.94], // Am9 halus
+          [87.31, 130.81, 174.61, 220.00],  // Fmaj7
+          [98.00, 146.83, 196.00, 246.94],  // G
+          [82.41, 123.47, 164.81, 207.65]   // E7sus/E
         ],
         facts: [
-          [196.00, 293.66, 349.23, 440.00], // G9 modern
-          [164.81, 246.94, 293.66, 392.00], // Em7
-          [130.81, 196.00, 261.63, 329.63], // C
-          [146.83, 220.00, 293.66, 349.23]  // Dm
+          [146.83, 220.00, 261.63, 329.63], // Dm9 modern
+          [130.81, 196.00, 246.94, 329.63], // Cmaj7
+          [110.00, 164.81, 220.00, 261.63], // Am7
+          [174.61, 220.00, 261.63, 349.23]  // Fadd9
         ],
         calm: [
-          [174.61, 220.00, 261.63, 329.63], // Fmaj7 tenang
-          [130.81, 196.00, 246.94, 329.63], // Cmaj7
+          [130.81, 196.00, 246.94, 329.63], // Cmaj7 damai
+          [174.61, 220.00, 261.63, 329.63], // Fmaj7
           [110.00, 164.81, 220.00, 261.63], // Am7
           [146.83, 220.00, 261.63, 329.63]  // Dm7
         ]
       };
 
-      const chords = chordSets[mood] || chordSets.satire;
+      const chords = progressions[mood] || progressions.satire;
       const chordLen = bgmSamples.length / chords.length;
-      let padLp = 0;
+      let lp1 = 0;
+      let lp2 = 0;
 
       for (let i = 0; i < bgmSamples.length; i++) {
         const t = i / sr;
@@ -707,27 +685,31 @@ Balas HANYA JSON murni:
         const chordDur = chordLen / sr;
         const chord = chords[cIdx];
 
-        const fadeIn = Math.min(1, localT / 0.35);
-        const fadeOut = Math.min(1, (chordDur - localT) / 0.35);
-        const padEnv = fadeIn * fadeOut;
+        // Crossfade halus tiap perpindahan akor agar tidak ada klik/potongan
+        const env = Math.sin(Math.min(1, localT / 0.45) * (Math.PI / 2))
+                  * Math.sin(Math.min(1, (chordDur - localT) / 0.45) * (Math.PI / 2));
 
-        let chordWave = 0;
+        // Pad harmonis berlapis
+        let pad = 0;
         chord.forEach((freq, idx) => {
-          const weight = idx === 0 ? 0.45 : 0.22;
-          const harm2 = Math.sin(2 * Math.PI * freq * 2 * t) * 0.12;
-          chordWave += (Math.sin(2 * Math.PI * freq * t) + harm2) * weight;
+          const w = idx === 0 ? 0.36 : 0.18;
+          pad += (Math.sin(2 * Math.PI * freq * t) + 0.14 * Math.sin(2 * Math.PI * freq * 2 * t)) * w;
+        });
+        lp1 = lp1 + 0.06 * (pad - lp1);
+        lp2 = lp2 + 0.06 * (lp1 - lp2);
+
+        // Nada bell/pluck pelan & harmonis di ketukan ke-1 dan ke-3 tiap akor
+        let bell = 0;
+        const bellTimes = [0.1, 1.3];
+        bellTimes.forEach((bt, bIdx) => {
+          if (localT >= bt) {
+            const dt = localT - bt;
+            const bFreq = chord[(bIdx + 2) % chord.length] * (bIdx === 1 ? 1.5 : 1);
+            bell += Math.sin(2 * Math.PI * bFreq * dt) * Math.exp(-dt * 4.2) * 0.085;
+          }
         });
 
-        // Soft low-pass filter agar pad terdengar bulat, bukan tajam
-        const cutoffAlpha = mood === 'mystery' ? 0.045 : 0.085;
-        padLp = padLp + cutoffAlpha * (chordWave - padLp);
-
-        // Pulse lembut ketukan lambat (bukan arpeggio cepat 80-an)
-        const pulsePhase = (localT * 1.0) % 1;
-        const pulseEnv = Math.exp(-pulsePhase * 5.5) * 0.14;
-        const pulseTone = Math.sin(2 * Math.PI * chord[0] * t) * pulseEnv;
-
-        bgmSamples[i] = (padLp * padEnv * 0.55 + pulseTone) * 0.32;
+        bgmSamples[i] = (lp2 * env * 0.65 + bell) * 0.36;
       }
 
       if (bgmAudioEl) {
@@ -785,29 +767,23 @@ Balas HANYA JSON murni:
       return narrationAudioEl;
     }
 
-    function playSfxWav(type = 'whip') {
-      const url = type === 'pop' ? sfxPopUrl : sfxWhipUrl;
-      if (!url || !audioCtx || !bgmGainNode) return;
-      const el = new Audio(url);
-      const src = audioCtx.createMediaElementSource(el);
-      src.connect(bgmGainNode);
-      el.play().catch(() => {});
-    }
-
-    async function computeAudioDrivenSceneBoundaries(audioUrl, scenes) {
+    function computeFallbackSceneBoundaries(scenes) {
       const weights = scenes.map((s) => {
         const txt = s.subtitle || '';
         const pauses = (txt.match(/\.\.\.|[?!.,]/g) || []).length * 6;
-        return Math.max(10, txt.length + pauses);
+        return Math.max(12, txt.length + pauses);
       });
       const totalW = weights.reduce((a, b) => a + b, 0);
       let acc = 0;
-      const fallbackRatios = weights.map((w) => {
+      return weights.map((w) => {
         const start = acc / totalW;
         acc += w;
         return { startRatio: start, endRatio: acc / totalW };
       });
+    }
 
+    async function computeAudioDrivenSceneBoundaries(audioUrl, scenes) {
+      const fallbackRatios = computeFallbackSceneBoundaries(scenes);
       if (!audioUrl) return fallbackRatios;
 
       try {
@@ -1148,7 +1124,7 @@ Balas HANYA JSON murni tanpa markdown:
       try {
         const plan = await callAutonomousDirector(apiKey, topic);
         detectedMood = plan.detectedMood || 'satire';
-        await buildModernBgmAndSfx(detectedMood);
+        await buildHarmoniousBgm(detectedMood);
 
         socialMetadata = {
           title: plan.socialTitle || topic,
@@ -1188,12 +1164,12 @@ Balas HANYA JSON murni tanpa markdown:
             layers: { bgImg, mainImg, propImg },
             startRatio: 0,
             endRatio: 1,
-            duration: Math.max(3600, wordCount * 470)
+            duration: Math.max(3800, wordCount * 490)
           });
         }
 
         loaderText.textContent = '3/3 Menyiapkan Suara Narator & Sinkronisasi...';
-        loaderSub.textContent = 'Memindai gelombang suara agar visual & narasi 100% pas';
+        loaderSub.textContent = 'Menyelaraskan durasi ucapan dengan perpindahan babak';
         if (fullNarrationAudioUrl && fullNarrationAudioUrl.startsWith('blob:')) {
           URL.revokeObjectURL(fullNarrationAudioUrl);
         }
@@ -1211,7 +1187,9 @@ Balas HANYA JSON murni tanpa markdown:
         btnGenerate.disabled = false;
         setActionButtonsEnabled(true);
 
-        const voiceNote = hasValidNarrationVoice ? 'Suara narator aktif' : 'Catatan: suara narator kosong, pakai BGM saja';
+        const voiceNote = hasValidNarrationVoice
+          ? 'Narator Gemini aktif'
+          : ('speechSynthesis' in window ? 'Narator cadangan ID aktif' : 'BGM harmonis aktif');
         statusText.textContent = `✅ Siap! ${plan.chosenPov || detectedMood} • ${voiceNote}`;
 
         await startPlayback('preview');
@@ -1540,7 +1518,7 @@ Balas HANYA JSON murni tanpa markdown:
     }
 
     // ==========================================
-    // 7. AUDIO-DRIVEN MASTER CLOCK & EKSPOR (AUDIO UTUH)
+    // 7. MASTER CLOCK SINKRON + EKSPOR VIDEO
     // ==========================================
     let isPlaying = false;
     let playbackStartTime = 0;
@@ -1553,6 +1531,38 @@ Balas HANYA JSON murni tanpa markdown:
     let currentExportMode = 'preview';
     let activeRecMime = 'video/webm';
     let activeRecExt = 'webm';
+
+    function speakSceneSequentially(idx, timestamp) {
+      if (!isPlaying || !useSpeechFallback || !('speechSynthesis' in window)) return;
+      if (idx >= storyboard.length) {
+        if (!voiceEndedAt) voiceEndedAt = timestamp;
+        return;
+      }
+      speechSceneIdx = idx;
+      speechBoundaryTime = timestamp;
+
+      const utter = new SpeechSynthesisUtterance(storyboard[idx].subtitle);
+      utter.lang = 'id-ID';
+      utter.volume = Math.max(0, Math.min(1, parseFloat(voiceVolSlider.value)));
+      utter.rate = detectedMood === 'facts' ? 1.05 : (detectedMood === 'calm' ? 0.94 : 1.0);
+      utter.onend = () => {
+        if (!isPlaying || !useSpeechFallback) return;
+        if (idx + 1 < storyboard.length) {
+          speakSceneSequentially(idx + 1, performance.now());
+        } else {
+          voiceEndedAt = performance.now();
+        }
+      };
+      utter.onerror = () => {
+        if (!isPlaying || !useSpeechFallback) return;
+        if (idx + 1 < storyboard.length) {
+          speakSceneSequentially(idx + 1, performance.now());
+        } else {
+          voiceEndedAt = performance.now();
+        }
+      };
+      window.speechSynthesis.speak(utter);
+    }
 
     function getBestVideoFormat(hasAudioTracks) {
       const candidates = hasAudioTracks
@@ -1637,7 +1647,10 @@ Balas HANYA JSON murni tanpa markdown:
 
       let globalProgress = 0;
       let effectiveTotalMs = fallbackTotalMs;
-      const voiceActive = Boolean(hasValidNarrationVoice && narrationAudioEl && !narrationAudioEl.paused && !narrationAudioEl.ended);
+      const voiceActive = Boolean(
+        (hasValidNarrationVoice && narrationAudioEl && !narrationAudioEl.paused && !narrationAudioEl.ended) ||
+        (useSpeechFallback && 'speechSynthesis' in window && window.speechSynthesis.speaking)
+      );
       applyBgmDucking(voiceActive);
 
       if (hasValidNarrationVoice && narrationAudioEl) {
@@ -1654,6 +1667,23 @@ Balas HANYA JSON murni tanpa markdown:
             return;
           }
         }
+      } else if (useSpeechFallback && storyboard.length > 0) {
+        const bounds = computeFallbackSceneBoundaries(storyboard);
+        const curIdx = Math.min(speechSceneIdx, storyboard.length - 1);
+        const b = bounds[curIdx] || { startRatio: 0, endRatio: 1 };
+        const estSceneMs = Math.max(2400, (storyboard[curIdx].subtitle || '').split(/\s+/).length * 360);
+        const innerProg = Math.min(1, Math.max(0, (timestamp - speechBoundaryTime) / estSceneMs));
+        globalProgress = b.startRatio + innerProg * (b.endRatio - b.startRatio);
+        effectiveTotalMs = estSceneMs / Math.max(0.1, b.endRatio - b.startRatio);
+
+        if (voiceEndedAt && timestamp - voiceEndedAt >= 750) {
+          stopPlayback(true);
+          return;
+        }
+        if (timestamp - playbackStartTime >= Math.max(fallbackTotalMs, 24000)) {
+          stopPlayback(true);
+          return;
+        }
       } else {
         const elapsed = timestamp - playbackStartTime;
         globalProgress = Math.min(elapsed / fallbackTotalMs, 1);
@@ -1668,7 +1698,6 @@ Balas HANYA JSON murni tanpa markdown:
 
       if (idx !== lastSceneIdx) {
         lastSceneIdx = idx;
-        playSfxWav(idx === 0 ? 'pop' : 'whip');
         const isRec = currentExportMode !== 'preview';
         statusText.textContent = isRec
           ? `🔴 Merekam (${activeRecExt.toUpperCase()}) Babak ${idx + 1}/${storyboard.length}...`
@@ -1684,7 +1713,7 @@ Balas HANYA JSON murni tanpa markdown:
 
       if (idx > 0 && sceneElapsedMs < 180) {
         const t = 1 - sceneElapsedMs / 180;
-        ctx.fillStyle = `rgba(255, 255, 255, ${t * 0.22})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${t * 0.16})`;
         ctx.fillRect(0, 0, 720, 1280);
       }
 
@@ -1698,7 +1727,7 @@ Balas HANYA JSON murni tanpa markdown:
       }
 
       await ensureAudioGraphReady();
-      if (!bgmAudioEl) await buildModernBgmAndSfx(detectedMood);
+      if (!bgmAudioEl) await buildHarmoniousBgm(detectedMood);
       if (fullNarrationAudioUrl) {
         await prepareNarrationAudioElement(fullNarrationAudioUrl);
       }
@@ -1710,8 +1739,11 @@ Balas HANYA JSON murni tanpa markdown:
       currentExportMode = mode;
       lastSceneIdx = -1;
       voiceEndedAt = 0;
+      speechSceneIdx = 0;
       playbackStartTime = performance.now();
+      speechBoundaryTime = playbackStartTime;
       fallbackTotalMs = storyboard.reduce((sum, s) => sum + s.duration, 0);
+      useSpeechFallback = !hasValidNarrationVoice && ('speechSynthesis' in window) && storyboard.length > 0;
 
       if (mode !== 'preview') {
         recordedChunks = [];
@@ -1768,6 +1800,9 @@ Balas HANYA JSON murni tanpa markdown:
       if (hasValidNarrationVoice && narrationAudioEl) {
         narrationAudioEl.currentTime = 0;
         await narrationAudioEl.play().catch(() => {});
+      } else if (useSpeechFallback) {
+        window.speechSynthesis.cancel();
+        speakSceneSequentially(0, playbackStartTime);
       }
 
       animFrameId = requestAnimationFrame(renderLoop);
@@ -1775,11 +1810,13 @@ Balas HANYA JSON murni tanpa markdown:
 
     function stopPlayback(completed = false) {
       isPlaying = false;
+      useSpeechFallback = false;
       cancelAnimationFrame(animFrameId);
       applyBgmDucking(false);
 
       if (bgmAudioEl) bgmAudioEl.pause();
       if (narrationAudioEl) narrationAudioEl.pause();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
       if (currentExportMode !== 'preview' && mediaRecorder && mediaRecorder.state !== 'inactive') {
         const prevMode = currentExportMode;
