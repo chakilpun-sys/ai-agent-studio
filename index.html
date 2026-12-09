@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#07090e" />
   <link rel="manifest" href="./manifest.json" />
-  <title>AI Agent Studio v4.3 — Autonomous PWA</title>
+  <title>AI Agent Studio v4.4 — Autonomous PWA</title>
   <style>
     * {
       box-sizing: border-box;
@@ -99,8 +99,7 @@
 
     .btn-generate { background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; padding: 13px; font-size: 13.5px; }
     .btn-play { background: #059669; color: #fff; }
-    .btn-stop { background: #dc2626; color: #fff; max-width: 68px; }
-    .btn-reroll { background: #1e293b; color: #38bdf8; border: 1px solid #334155; }
+    .btn-stop { background: #dc2626; color: #fff; max-width: 78px; }
     .btn-download { background: #7c3aed; color: #fff; }
     .btn-webhook { background: linear-gradient(135deg, #ea580c, #d97706); color: #fff; }
     .btn-share { background: #0f766e; color: #fff; max-width: 86px; }
@@ -126,12 +125,92 @@
       gap: 10px;
     }
 
+    .panel-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
     .panel-title {
       font-size: 11px;
       font-weight: 700;
       color: #38bdf8;
       text-transform: uppercase;
       letter-spacing: 0.8px;
+    }
+
+    .btn-idea-toggle {
+      flex: 0 0 auto;
+      width: auto;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border-radius: 8px;
+      background: #172033;
+      color: #bae6fd;
+      border: 1px solid #2a3a58;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .idea-drawer {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      background: #0b0f18;
+      border: 1px solid #1e293b;
+      border-radius: 11px;
+      padding: 10px;
+    }
+
+    .idea-drawer.open {
+      display: flex;
+    }
+
+    .idea-drawer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    .btn-idea-refresh {
+      flex: 0 0 auto;
+      width: auto;
+      padding: 4px 9px;
+      font-size: 11px;
+      border-radius: 7px;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+    }
+
+    .idea-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .idea-item {
+      width: 100%;
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.35;
+      background: #111827;
+      color: #e2e8f0;
+      border: 1px solid #243044;
+    }
+
+    .idea-item:hover {
+      border-color: #38bdf8;
+      background: #152238;
     }
 
     .grid-2 {
@@ -203,11 +282,10 @@
       </div>
     </div>
 
-    <!-- Baris Kontrol Pemutaran & Reroll Visual -->
+    <!-- Baris Kontrol Pemutaran -->
     <div class="btn-row">
       <button class="btn-play" id="btnPlay">▶ Putar</button>
       <button class="btn-stop" id="btnStop">⏹ Stop</button>
-      <button class="btn-reroll" id="btnRerollVisual" disabled>🎨 Ganti Gambar Babak</button>
     </div>
 
     <!-- Baris Kontrol Ekspor & Auto-Post -->
@@ -219,9 +297,24 @@
 
     <div class="status-box" id="statusText">Ketik ide atau berita apa saja di bawah, AI otomatis menentukan POV, visual figuratif, suara, & caption.</div>
 
-    <!-- 1 Kotak Perintah Otonom -->
+    <!-- 1 Kotak Perintah Otonom + Dropdown Saran Ide -->
     <div class="panel">
-      <div class="panel-title">🤖 Perintah AI Agent (100% Otomatis)</div>
+      <div class="panel-header-row">
+        <div class="panel-title">🤖 Perintah AI Agent (100% Otomatis)</div>
+        <button type="button" class="btn-idea-toggle" id="btnToggleIdeas" aria-expanded="false">
+          <span>Saran ide</span>
+          <span id="ideaArrow">▼</span>
+        </button>
+      </div>
+
+      <div class="idea-drawer" id="ideaDrawer">
+        <div class="idea-drawer-top">
+          <span id="ideaSourceLabel">Memuat saran ide...</span>
+          <button type="button" class="btn-idea-refresh" id="btnRefreshIdeas">🔄 Acak Ulang</button>
+        </div>
+        <div class="idea-list" id="ideaList"></div>
+      </div>
+
       <textarea id="topicInput" rows="3" placeholder="Contoh: Berita bitcoin turun dan banyak orang menyalahkan tokoh besar / Kenapa kucing suka menjatuhkan barang dari meja?"></textarea>
       <button class="btn-generate" id="btnGenerate">✨ Buat Video Otomatis</button>
     </div>
@@ -254,7 +347,7 @@
       </details>
     </div>
 
-    <div class="version-footer">AI Agent Studio v4.3 • PWA Auto-Update Build</div>
+    <div class="version-footer">AI Agent Studio v4.4 • PWA Auto-Update Build</div>
   </div>
 
   <script>
@@ -274,7 +367,6 @@
     const btnGenerate = document.getElementById('btnGenerate');
     const btnPlay = document.getElementById('btnPlay');
     const btnStop = document.getElementById('btnStop');
-    const btnRerollVisual = document.getElementById('btnRerollVisual');
     const btnDownload = document.getElementById('btnDownload');
     const btnWebhook = document.getElementById('btnWebhook');
     const btnShare = document.getElementById('btnShare');
@@ -285,6 +377,12 @@
     const socialCaptionBox = document.getElementById('socialCaptionBox');
     const voiceVolSlider = document.getElementById('voiceVolSlider');
     const bgmVolSlider = document.getElementById('bgmVolSlider');
+    const btnToggleIdeas = document.getElementById('btnToggleIdeas');
+    const ideaArrow = document.getElementById('ideaArrow');
+    const ideaDrawer = document.getElementById('ideaDrawer');
+    const ideaList = document.getElementById('ideaList');
+    const ideaSourceLabel = document.getElementById('ideaSourceLabel');
+    const btnRefreshIdeas = document.getElementById('btnRefreshIdeas');
 
     geminiKeyInput.value = localStorage.getItem('agent_gemini_key') || '';
     geminiKeyInput.addEventListener('input', () => {
@@ -297,6 +395,157 @@
     });
 
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const TEXT_MODELS = [
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
+      'gemini-3-flash-preview',
+      'gemini-3.1-flash-lite-preview'
+    ];
+
+    // ==========================================
+    // 0. SARAN IDE OTOMATIS (AI + ROTASI HARIAN)
+    // ==========================================
+    const FALLBACK_IDEAS_BANK = [
+      'Harga emas dan kripto turun, tapi yang panik justru yang tidak punya modal cadangan',
+      'Kenapa orang paling sibuk di grup chat selalu merasa paling kurang tidur?',
+      'Fenomena kopi mahal di kedai estetik: beli rasa atau beli foto?',
+      'Misteri alarm jam 06.00 yang selalu dimatikan dalam kondisi tidak sadar',
+      'Fakta psikologi kenapa kita sering menunda tugas 5 menit sampai jadi 5 hari',
+      'Sudut pandang komedi satir saat semua orang ikut-ikutan tren tanpa tahu alasannya',
+      'Kisah aneh barang kecil di rumah yang hilang lalu muncul di tempat paling mustahil',
+      'Kenapa janji "diet mulai Senin" selalu punya plot twist di hari Minggu malam?'
+    ];
+
+    function getTodayKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getDailyFallbackIdeas(salt = 0) {
+      const todayKey = getTodayKey();
+      const seedNum = todayKey.split('-').reduce((acc, n) => acc + parseInt(n, 10), 0) + salt;
+      const rotated = FALLBACK_IDEAS_BANK.map((_, i) => {
+        return FALLBACK_IDEAS_BANK[(i + seedNum) % FALLBACK_IDEAS_BANK.length];
+      });
+      return rotated.slice(0, 4);
+    }
+
+    function renderIdeas(ideas, sourceText) {
+      ideaList.innerHTML = '';
+      ideaSourceLabel.textContent = sourceText;
+      ideas.forEach((idea) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'idea-item';
+        btn.textContent = idea;
+        btn.addEventListener('click', () => {
+          topicInput.value = idea;
+          topicInput.focus();
+          setIdeaDrawerOpen(false);
+        });
+        ideaList.appendChild(btn);
+      });
+    }
+
+    function setIdeaDrawerOpen(open) {
+      ideaDrawer.classList.toggle('open', open);
+      btnToggleIdeas.setAttribute('aria-expanded', open ? 'true' : 'false');
+      ideaArrow.textContent = open ? '▲' : '▼';
+    }
+
+    async function fetchAiIdeas(apiKey, previousIdeas = []) {
+      const todayKey = getTodayKey();
+      const avoidText = previousIdeas.length ? `Hindari mengulang ide ini: ${previousIdeas.join(' | ')}` : '';
+      const prompt = `Berikan 4 ide topik video pendek vertikal (TikTok/Reels/Shorts) bahasa Indonesia yang segar, relevan untuk tanggal ${todayKey}, memancing rasa penasaran atau komedi satir/lawan arus. Tiap ide 8-15 kata saja. ${avoidText}
+
+Balas HANYA JSON murni:
+{
+  "ideas": ["ide 1", "ide 2", "ide 3", "ide 4"]
+}`;
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        for (const model of TEXT_MODELS) {
+          try {
+            const res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: prompt }] }],
+                  generationConfig: { temperature: 0.9, responseMimeType: 'application/json' }
+                })
+              }
+            );
+            if (!res.ok) continue;
+            const data = await res.json();
+            let raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            raw = raw.replace(/```json|```/g, '').trim();
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.ideas) && parsed.ideas.length >= 3) {
+              return parsed.ideas.slice(0, 4).map((x) => String(x).trim()).filter(Boolean);
+            }
+          } catch {
+            // Coba model berikutnya
+          }
+        }
+        await sleep(700 * (attempt + 1));
+      }
+      return null;
+    }
+
+    async function loadIdeas(forceRefresh = false) {
+      const todayKey = getTodayKey();
+      const cacheKey = `agent_ideas_cache_${todayKey}`;
+      const apiKey = geminiKeyInput.value.trim();
+
+      if (!forceRefresh) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+          if (cached && Array.isArray(cached.ideas) && cached.ideas.length > 0) {
+            renderIdeas(cached.ideas, cached.label || `Ide segar (${todayKey})`);
+            return;
+          }
+        } catch {
+          // Abaikan cache rusak
+        }
+      }
+
+      if (apiKey) {
+        ideaSourceLabel.textContent = 'Menyiapkan ide segar dari AI...';
+        const prevList = Array.from(ideaList.querySelectorAll('.idea-item')).map((el) => el.textContent);
+        const aiIdeas = await fetchAiIdeas(apiKey, prevList);
+        if (aiIdeas && aiIdeas.length > 0) {
+          const label = `Ide AI segar (${todayKey})`;
+          localStorage.setItem(cacheKey, JSON.stringify({ ideas: aiIdeas, label }));
+          renderIdeas(aiIdeas, label);
+          return;
+        }
+      }
+
+      const salt = forceRefresh ? Math.floor(Math.random() * 7) + 1 : 0;
+      const fallbackIdeas = getDailyFallbackIdeas(salt);
+      const label = `Ide rotasi harian (${todayKey})`;
+      localStorage.setItem(cacheKey, JSON.stringify({ ideas: fallbackIdeas, label }));
+      renderIdeas(fallbackIdeas, label);
+    }
+
+    btnToggleIdeas.addEventListener('click', async () => {
+      const nextOpen = !ideaDrawer.classList.contains('open');
+      setIdeaDrawerOpen(nextOpen);
+      if (nextOpen && ideaList.children.length === 0) {
+        await loadIdeas(false);
+      }
+    });
+
+    btnRefreshIdeas.addEventListener('click', async () => {
+      btnRefreshIdeas.disabled = true;
+      await loadIdeas(true);
+      btnRefreshIdeas.disabled = false;
+    });
 
     // ==========================================
     // 1. MESIN AUDIO WAV + MIXER + WAVEFORM ANALYZER
@@ -306,12 +555,14 @@
     let voiceGainNode = null;
     let bgmGainNode = null;
     let bgmAudioEl = null;
+    let narrationAudioEl = null;
+    let narrationMediaSource = null;
     let sfxPopUrl = null;
     let sfxWhipUrl = null;
     let detectedMood = 'satire';
     let socialMetadata = { title: '', description: '', hashtags: '' };
 
-    function initAudioGraph() {
+    async function ensureAudioGraphReady() {
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AC();
@@ -328,7 +579,7 @@
         bgmGainNode.connect(masterDest);
       }
       if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
+        await audioCtx.resume().catch(() => {});
       }
     }
 
@@ -351,7 +602,7 @@
       };
       writeStr(0, 'RIFF');
       view.setUint32(4, 36 + len, true);
-      view.setUint8(8, 87); view.setUint8(9, 65); view.setUint8(10, 86); view.setUint8(11, 69);
+      writeStr(8, 'WAVE');
       writeStr(12, 'fmt ');
       view.setUint32(16, 16, true);
       view.setUint16(20, 1, true);
@@ -371,7 +622,8 @@
       return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
     }
 
-    function buildProceduralSfxAndBgm(mood) {
+    async function buildProceduralSfxAndBgm(mood) {
+      await ensureAudioGraphReady();
       const sr = 22050;
 
       const popSamples = new Float32Array(Math.floor(sr * 0.16));
@@ -426,15 +678,32 @@
       bgmAudioEl = new Audio(renderSamplesToWavUrl(bgmSamples, sr));
       bgmAudioEl.loop = true;
 
-      initAudioGraph();
       const bgmSrc = audioCtx.createMediaElementSource(bgmAudioEl);
       bgmSrc.connect(bgmGainNode);
     }
 
+    async function prepareNarrationAudioElement(url) {
+      await ensureAudioGraphReady();
+      if (!url) {
+        narrationAudioEl = null;
+        return null;
+      }
+      if (!narrationAudioEl) {
+        narrationAudioEl = new Audio();
+        narrationAudioEl.preload = 'auto';
+        narrationMediaSource = audioCtx.createMediaElementSource(narrationAudioEl);
+        narrationMediaSource.connect(voiceGainNode);
+      }
+      if (narrationAudioEl.src !== url) {
+        narrationAudioEl.src = url;
+      }
+      narrationAudioEl.currentTime = 0;
+      return narrationAudioEl;
+    }
+
     function playSfxWav(type = 'whip') {
       const url = type === 'pop' ? sfxPopUrl : sfxWhipUrl;
-      if (!url) return;
-      initAudioGraph();
+      if (!url || !audioCtx || !bgmGainNode) return;
       const el = new Audio(url);
       const src = audioCtx.createMediaElementSource(el);
       src.connect(bgmGainNode);
@@ -458,7 +727,7 @@
       if (!audioUrl) return fallbackRatios;
 
       try {
-        initAudioGraph();
+        await ensureAudioGraphReady();
         const resp = await fetch(audioUrl);
         const arrayBuf = await resp.arrayBuffer();
         const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
@@ -483,9 +752,9 @@
         for (let i = 0; i < scenes.length - 1; i++) {
           const targetRatio = fallbackRatios[i].endRatio;
           const targetWin = Math.floor(targetRatio * numWins);
-          const searchRadius = Math.floor(1.4 / 0.05);
-          const minWin = Math.max(splitPoints[i] + 12, targetWin - searchRadius);
-          const maxWin = Math.min(numWins - 12, targetWin + searchRadius);
+          const searchRadius = Math.floor(1.2 / 0.05);
+          const minWin = Math.max(splitPoints[i] + 10, targetWin - searchRadius);
+          const maxWin = Math.min(numWins - 10, targetWin + searchRadius);
 
           let bestWin = targetWin;
           let lowestEnergy = Infinity;
@@ -513,7 +782,6 @@
     // 2. DATA STORYBOARD DEFAULT
     // ==========================================
     let fullNarrationAudioUrl = null;
-    let currentPreviewIdx = 0;
     let storyboard = [
       {
         beatRole: 'HOOK',
@@ -533,7 +801,7 @@
     ];
 
     // ==========================================
-    // 3. OTAK AI AGENT OTONOM + SVG ART DIRECTION
+    // 3. OTAK AI AGENT OTONOM (ANTI HIGH DEMAND)
     // ==========================================
     function svgToImage(svgCode) {
       return new Promise((resolve) => {
@@ -567,8 +835,6 @@
 - DILARANG memasukkan tag <text> di dalam SVG.`;
 
     async function callAutonomousDirector(apiKey, userPrompt) {
-      const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
-
       const prompt = `Kamu adalah AI Creative Director otonom untuk konten video vertikal viral (TikTok/Reels/Shorts 720x1280).
 Input pengguna: "${userPrompt}"
 
@@ -580,15 +846,15 @@ TUGAS ANALISIS OTONOMMU:
    - "facts": jika topik berupa fakta sains unik, psikologi, atau pengetahuan umum mengejutkan.
    - "calm": jika topik berupa motivasi, refleksi hidup, atau kutipan tenang.
 2. Tentukan "chosenPov" secara cerdas (misal: "Contrarian POV (Lawan Arus Satir)", "POV Objek/Korban Situasi", atau "Storytelling Dramatis").
-3. Tentukan jumlah adegan secara fleksibel (antara 3 sampai 6 adegan) sesuai kebutuhan cerita.
+3. Tentukan jumlah adegan secara fleksibel (antara 3 sampai 5 adegan) agar padat dan pas durasinya.
 4. STRUKTUR WAJIB:
    - Adegan 1: HOOK ekstrem di 3 detik pertama yang langsung mematahkan ekspektasi.
    - Adegan Tengah: BUILD-UP & KLIMAKS / PUNCHLINE utama.
-   - Adegan Terakhir: PAYOFF + CTA alami yang memancing komentar (misal: "Bagaimana menurutmu? Tulis di komentar!") atau looping mulus.
+   - Adegan Terakhir: PAYOFF + CTA alami yang memancing komentar atau looping mulus.
 5. RITME NASKAH: Bahasa Indonesia percakapan hidup. Gunakan "..." untuk jeda dramatis, "?!" atau "!" untuk intonasi naik, dan HURUF KAPITAL pada 1-2 kata kunci per adegan (9-15 kata per adegan).
 6. ${SVG_ART_RULES}
    Buat 3 lapisan SVG per adegan:
-   - "bgSvg": viewBox='0 0 720 1280' latar pemandangan berlapis (bukit, kota, ruang grafik, langit dramatis, dll).
+   - "bgSvg": viewBox='0 0 720 1280' latar pemandangan berlapis.
    - "mainSvg": viewBox='0 0 500 500' (transparan) subjek figuratif utama yang ekspresif.
    - "propSvg": viewBox='0 0 500 500' (transparan) 2-3 properti nyata pendukung di sekeliling subjek.
 7. Buat juga metadata sosial media ("socialTitle", "socialDescription", "socialHashtags") yang memancing klik dan komentar.
@@ -619,80 +885,42 @@ Balas HANYA JSON murni tanpa markdown:
 }`;
 
       let lastErr = null;
-      for (const model of models) {
-        try {
-          const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: { temperature: 0.85, responseMimeType: 'application/json' }
-              })
+      for (let round = 0; round < 3; round++) {
+        for (const model of TEXT_MODELS) {
+          try {
+            loaderSub.textContent = `Model ${model} (percobaan ${round + 1}/3)...`;
+            const res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: prompt }] }],
+                  generationConfig: { temperature: 0.85, responseMimeType: 'application/json' }
+                })
+              }
+            );
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              lastErr = new Error(err.error?.message || `HTTP ${res.status}`);
+              await sleep(700);
+              continue;
             }
-          );
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            lastErr = new Error(err.error?.message || `HTTP ${res.status}`);
-            await sleep(1200);
-            continue;
-          }
-          const data = await res.json();
-          let text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          text = text.replace(/```json|```/g, '').trim();
-          const parsed = JSON.parse(text);
-          if (parsed && Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
-            return parsed;
-          }
-        } catch (e) {
-          lastErr = e;
-          await sleep(1200);
-        }
-      }
-      throw lastErr || new Error('Gagal merancang konsep & visual.');
-    }
-
-    // Reroll Visual Khusus 1 Babak Tanpa Mengubah Suara
-    async function regenerateSingleSceneVisual(apiKey, scene, mood) {
-      const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
-      const prompt = `Buatkan ulang 3 lapisan ilustrasi SVG yang jauh lebih detail, figuratif, dan ekspresif untuk 1 babak video vertikal ini:
-Judul Babak: "${scene.title}"
-Narasi: "${scene.subtitle}"
-Mood: ${mood}
-
-${SVG_ART_RULES}
-
-Balas HANYA JSON murni:
-{
-  "bgSvg": "<svg viewBox='0 0 720 1280'>...</svg>",
-  "mainSvg": "<svg viewBox='0 0 500 500'>...</svg>",
-  "propSvg": "<svg viewBox='0 0 500 500'>...</svg>"
-}`;
-
-      for (const model of models) {
-        try {
-          const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: { temperature: 0.9, responseMimeType: 'application/json' }
-              })
+            const data = await res.json();
+            let text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            text = text.replace(/```json|```/g, '').trim();
+            const parsed = JSON.parse(text);
+            if (parsed && Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
+              return parsed;
             }
-          );
-          if (!res.ok) continue;
-          const data = await res.json();
-          let text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          text = text.replace(/```json|```/g, '').trim();
-          return JSON.parse(text);
-        } catch {
-          // Lanjut fallback
+          } catch (e) {
+            lastErr = e;
+            await sleep(700);
+          }
         }
+        await sleep(1400 * (round + 1));
       }
-      throw new Error('Gagal menggambar ulang visual babak ini.');
+      throw lastErr || new Error('Server sedang sibuk (high demand). Silakan coba lagi sebentar.');
     }
 
     function pcmBase64ToWavUrl(base64, sampleRate = 24000) {
@@ -742,54 +970,56 @@ Balas HANYA JSON murni:
       const voiceName = voiceProfiles[mood] || 'Puck';
       const ttsModels = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-flash'];
 
-      for (const model of ttsModels) {
-        try {
-          const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{
-                  parts: [{
-                    text: `${actingDirections[mood] || actingDirections.satire}\n\nNaskah:\n"${combinedScript}"`
-                  }]
-                }],
-                generationConfig: {
-                  responseModalities: ['AUDIO'],
-                  speechConfig: {
-                    voiceConfig: {
-                      prebuiltVoiceConfig: { voiceName }
+      for (let round = 0; round < 2; round++) {
+        for (const model of ttsModels) {
+          try {
+            const res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{
+                    parts: [{
+                      text: `${actingDirections[mood] || actingDirections.satire}\n\nNaskah:\n"${combinedScript}"`
+                    }]
+                  }],
+                  generationConfig: {
+                    responseModalities: ['AUDIO'],
+                    speechConfig: {
+                      voiceConfig: {
+                        prebuiltVoiceConfig: { voiceName }
+                      }
                     }
                   }
-                }
-              })
+                })
+              }
+            );
+            if (!res.ok) continue;
+            const data = await res.json();
+            const parts = data.candidates?.[0]?.content?.parts || [];
+            const audioPart = parts.find(p => p.inlineData && p.inlineData.data);
+            if (audioPart) {
+              const mime = audioPart.inlineData.mimeType || 'audio/wav';
+              const base64 = audioPart.inlineData.data;
+              if (mime.includes('pcm') || mime.includes('L16')) {
+                return pcmBase64ToWavUrl(base64, 24000);
+              }
+              return `data:${mime};base64,${base64}`;
             }
-          );
-          if (!res.ok) continue;
-          const data = await res.json();
-          const parts = data.candidates?.[0]?.content?.parts || [];
-          const audioPart = parts.find(p => p.inlineData && p.inlineData.data);
-          if (audioPart) {
-            const mime = audioPart.inlineData.mimeType || 'audio/wav';
-            const base64 = audioPart.inlineData.data;
-            if (mime.includes('pcm') || mime.includes('L16')) {
-              return pcmBase64ToWavUrl(base64, 24000);
-            }
-            return `data:${mime};base64,${base64}`;
+          } catch {
+            // Lanjut fallback
           }
-        } catch {
-          // Lanjut fallback
         }
+        await sleep(1000 * (round + 1));
       }
       return null;
     }
 
     // ==========================================
-    // 4. EKSEKUSI AI AGENT OTONOM & REROLL VISUAL
+    // 4. EKSEKUSI AI AGENT OTONOM
     // ==========================================
     function setActionButtonsEnabled(enabled) {
-      btnRerollVisual.disabled = !enabled;
       btnDownload.disabled = !enabled;
       btnWebhook.disabled = !enabled;
       btnShare.disabled = !enabled;
@@ -808,19 +1038,19 @@ Balas HANYA JSON murni:
         return;
       }
 
-      initAudioGraph();
+      await ensureAudioGraphReady();
       stopPlayback(false);
 
       btnGenerate.disabled = true;
       setActionButtonsEnabled(false);
       loaderOverlay.style.display = 'flex';
       loaderText.textContent = '1/3 Menganalisis Topik, POV & Struktur...';
-      loaderSub.textContent = 'Menentukan sudut pandang terbaik, jumlah adegan, & caption';
+      loaderSub.textContent = 'Menyiapkan naskah, visual figuratif, & caption';
 
       try {
         const plan = await callAutonomousDirector(apiKey, topic);
         detectedMood = plan.detectedMood || 'satire';
-        buildProceduralSfxAndBgm(detectedMood);
+        await buildProceduralSfxAndBgm(detectedMood);
 
         socialMetadata = {
           title: plan.socialTitle || topic,
@@ -860,14 +1090,17 @@ Balas HANYA JSON murni:
             layers: { bgImg, mainImg, propImg },
             startRatio: 0,
             endRatio: 1,
-            duration: Math.max(3200, wordCount * 420)
+            duration: Math.max(3400, wordCount * 450)
           });
         }
 
         loaderText.textContent = '3/3 Merekam Suara & Mengunci Sinkronisasi...';
         loaderSub.textContent = 'Memindai gelombang suara agar visual & narasi 100% pas';
-        if (fullNarrationAudioUrl) URL.revokeObjectURL(fullNarrationAudioUrl);
+        if (fullNarrationAudioUrl && fullNarrationAudioUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(fullNarrationAudioUrl);
+        }
         fullNarrationAudioUrl = await generateSinglePassExpressiveVoice(apiKey, builtScenes, detectedMood);
+        await prepareNarrationAudioElement(fullNarrationAudioUrl);
 
         const syncedBounds = await computeAudioDrivenSceneBoundaries(fullNarrationAudioUrl, builtScenes);
         builtScenes.forEach((sc, idx) => {
@@ -876,53 +1109,17 @@ Balas HANYA JSON murni:
         });
 
         storyboard = builtScenes;
-        currentPreviewIdx = 0;
         loaderOverlay.style.display = 'none';
         btnGenerate.disabled = false;
         setActionButtonsEnabled(true);
         statusText.textContent = `✅ Siap! POV: ${plan.chosenPov || detectedMood} (${storyboard.length} babak)`;
 
-        startPlayback('preview');
+        await startPlayback('preview');
       } catch (err) {
         loaderOverlay.style.display = 'none';
         btnGenerate.disabled = false;
         statusText.textContent = `❌ Gagal: ${err.message}`;
         alert(`Terjadi kesalahan: ${err.message}`);
-      }
-    }
-
-    async function handleRerollCurrentSceneVisual() {
-      const apiKey = geminiKeyInput.value.trim();
-      if (!apiKey || !storyboard.length) return;
-
-      const targetIdx = Math.min(currentPreviewIdx, storyboard.length - 1);
-      const targetScene = storyboard[targetIdx];
-
-      stopPlayback(false);
-      btnRerollVisual.disabled = true;
-      loaderOverlay.style.display = 'flex';
-      loaderText.textContent = `🎨 Menggambar Ulang Babak ${targetIdx + 1}...`;
-      loaderSub.textContent = `"${targetScene.title}" (Suara narator tetap aman)`;
-
-      try {
-        const newSvgs = await regenerateSingleSceneVisual(apiKey, targetScene, detectedMood);
-        const [bgImg, mainImg, propImg] = await Promise.all([
-          svgToImage(newSvgs.bgSvg),
-          svgToImage(newSvgs.mainSvg),
-          svgToImage(newSvgs.propSvg)
-        ]);
-        if (bgImg) targetScene.layers.bgImg = bgImg;
-        if (mainImg) targetScene.layers.mainImg = mainImg;
-        if (propImg) targetScene.layers.propImg = propImg;
-
-        loaderOverlay.style.display = 'none';
-        btnRerollVisual.disabled = false;
-        drawSingleSceneToCanvas(targetScene, 0.45, 1200, performance.now());
-        statusText.textContent = `✅ Visual Babak ${targetIdx + 1} (${targetScene.title}) berhasil diperbarui!`;
-      } catch (err) {
-        loaderOverlay.style.display = 'none';
-        btnRerollVisual.disabled = false;
-        alert(`Gagal mengganti gambar: ${err.message}`);
       }
     }
 
@@ -1164,7 +1361,6 @@ Balas HANYA JSON murni:
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, 720, 1280);
 
-      // Lapisan 1: Background
       ctx.save();
       ctx.translate(360 + cam.offsetX * 0.6, 640 + cam.offsetY * 0.6);
       ctx.rotate(cam.angleRad * 0.6);
@@ -1174,7 +1370,6 @@ Balas HANYA JSON murni:
       }
       ctx.restore();
 
-      // Sapuan Kilau Cahaya Atmosferik
       ctx.save();
       const sweepX = ((timestamp * 0.14) % 1600) - 400;
       const lightGrad = ctx.createLinearGradient(sweepX, 0, sweepX + 280, 1280);
@@ -1185,10 +1380,8 @@ Balas HANYA JSON murni:
       ctx.fillRect(0, 0, 720, 1280);
       ctx.restore();
 
-      // Lapisan 2: Partikel Atmosfer
       drawAtmosphereParticles(scene.particleType, timestamp);
 
-      // Lapisan 3: Subjek Utama
       const entrance = Math.min(elapsedMs / 360, 1);
       const popScale = entrance < 1 ? Math.sin(entrance * (Math.PI / 1.6)) * 1.07 : 1.0;
       const floatY = Math.sin(timestamp * 0.0045) * 12;
@@ -1203,7 +1396,6 @@ Balas HANYA JSON murni:
       }
       ctx.restore();
 
-      // Lapisan 4: Objek Pendukung Aktif
       const propEntrance = Math.max(0, Math.min((elapsedMs - 180) / 360, 1));
       const orbitX = Math.cos(timestamp * 0.0032) * 42;
       const orbitY = Math.sin(timestamp * 0.0042) * 28;
@@ -1217,7 +1409,6 @@ Balas HANYA JSON murni:
       }
       ctx.restore();
 
-      // Vignette Sinematik
       const topGrad = ctx.createLinearGradient(0, 0, 0, 290);
       topGrad.addColorStop(0, 'rgba(0,0,0,0.62)');
       topGrad.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1230,7 +1421,6 @@ Balas HANYA JSON murni:
       ctx.fillStyle = botGrad;
       ctx.fillRect(0, 820, 720, 460);
 
-      // Header Tag & Judul Safe Zone
       ctx.save();
       ctx.font = '700 18px sans-serif';
       ctx.textAlign = 'center';
@@ -1246,35 +1436,44 @@ Balas HANYA JSON murni:
       ctx.fillText(scene.title, 360, 226);
       ctx.restore();
 
-      // Adaptive Subtitle Safe Zone
       drawAdaptiveSubtitle(scene, progress, detectedMood);
     }
 
     // ==========================================
-    // 7. AUDIO-DRIVEN MASTER CLOCK & EKSPOR (DOWNLOAD / WEBHOOK / SHARE)
+    // 7. AUDIO-DRIVEN MASTER CLOCK & EKSPOR (AUDIO UTUH)
     // ==========================================
     let isPlaying = false;
     let playbackStartTime = 0;
     let fallbackTotalMs = 16000;
     let lastSceneIdx = -1;
     let animFrameId = null;
-    let activeMasterVoice = null;
     let voiceEndedAt = 0;
     let mediaRecorder = null;
     let recordedChunks = [];
-    let currentExportMode = 'preview'; // 'preview' | 'download' | 'webhook' | 'share'
+    let currentExportMode = 'preview';
     let activeRecMime = 'video/webm';
     let activeRecExt = 'webm';
 
-    function getBestVideoFormat() {
-      const candidates = [
-        { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
-        { mime: 'video/mp4', ext: 'mp4' },
-        { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
-        { mime: 'video/webm', ext: 'webm' }
-      ];
+    function getBestVideoFormat(hasAudioTracks) {
+      const candidates = hasAudioTracks
+        ? [
+            { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
+            { mime: 'video/mp4', ext: 'mp4' },
+            { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+            { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
+            { mime: 'video/webm', ext: 'webm' }
+          ]
+        : [
+            { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
+            { mime: 'video/mp4', ext: 'mp4' },
+            { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+            { mime: 'video/webm', ext: 'webm' }
+          ];
+
       for (const c of candidates) {
-        if (MediaRecorder.isTypeSupported(c.mime)) return c;
+        if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(c.mime)) {
+          return c;
+        }
       }
       return { mime: 'video/webm', ext: 'webm' };
     }
@@ -1338,19 +1537,20 @@ Balas HANYA JSON murni:
 
       let globalProgress = 0;
       let effectiveTotalMs = fallbackTotalMs;
+      const hasVoice = Boolean(narrationAudioEl && fullNarrationAudioUrl);
 
-      if (activeMasterVoice) {
-        if (activeMasterVoice.duration && isFinite(activeMasterVoice.duration) && activeMasterVoice.duration > 0) {
-          effectiveTotalMs = activeMasterVoice.duration * 1000;
-          globalProgress = Math.min(activeMasterVoice.currentTime / activeMasterVoice.duration, 1);
+      if (hasVoice) {
+        if (narrationAudioEl.duration && isFinite(narrationAudioEl.duration) && narrationAudioEl.duration > 0) {
+          effectiveTotalMs = narrationAudioEl.duration * 1000;
+          globalProgress = Math.min(narrationAudioEl.currentTime / narrationAudioEl.duration, 1);
         } else {
           globalProgress = 0;
         }
 
-        if (activeMasterVoice.ended) {
+        if (narrationAudioEl.ended) {
           globalProgress = 1;
           if (!voiceEndedAt) voiceEndedAt = timestamp;
-          if (timestamp - voiceEndedAt >= 600) {
+          if (timestamp - voiceEndedAt >= 750) {
             stopPlayback(true);
             return;
           }
@@ -1366,7 +1566,6 @@ Balas HANYA JSON murni:
 
       let idx = storyboard.findIndex(s => globalProgress >= s.startRatio && globalProgress < s.endRatio);
       if (idx === -1) idx = storyboard.length - 1;
-      currentPreviewIdx = idx;
 
       if (idx !== lastSceneIdx) {
         lastSceneIdx = idx;
@@ -1393,15 +1592,20 @@ Balas HANYA JSON murni:
       animFrameId = requestAnimationFrame(renderLoop);
     }
 
-    function startPlayback(mode = 'preview') {
+    async function startPlayback(mode = 'preview') {
       if (mode === 'webhook' && !webhookUrlInput.value.trim()) {
         alert('Isi URL Webhook terlebih dahulu di panel pengaturan bawah!');
         return;
       }
 
-      initAudioGraph();
-      if (!bgmAudioEl) buildProceduralSfxAndBgm(detectedMood);
+      await ensureAudioGraphReady();
+      if (!bgmAudioEl) await buildProceduralSfxAndBgm(detectedMood);
+      if (fullNarrationAudioUrl) {
+        await prepareNarrationAudioElement(fullNarrationAudioUrl);
+      }
+
       stopPlayback(false);
+      await ensureAudioGraphReady();
 
       isPlaying = true;
       currentExportMode = mode;
@@ -1412,23 +1616,32 @@ Balas HANYA JSON murni:
 
       if (mode !== 'preview') {
         recordedChunks = [];
-        const fmt = getBestVideoFormat();
+        const canvasStream = canvas.captureStream(30);
+        const audioTracks = masterDest && masterDest.stream ? masterDest.stream.getAudioTracks() : [];
+        const fmt = getBestVideoFormat(audioTracks.length > 0);
         activeRecMime = fmt.mime;
         activeRecExt = fmt.ext;
 
-        const canvasStream = canvas.captureStream(30);
         const combinedStream = new MediaStream([
           ...canvasStream.getVideoTracks(),
-          ...masterDest.stream.getAudioTracks()
+          ...audioTracks
         ]);
 
-        mediaRecorder = new MediaRecorder(combinedStream, { mimeType: activeRecMime });
+        try {
+          mediaRecorder = new MediaRecorder(combinedStream, { mimeType: activeRecMime });
+        } catch {
+          activeRecMime = 'video/webm';
+          activeRecExt = 'webm';
+          mediaRecorder = new MediaRecorder(combinedStream);
+        }
+
         mediaRecorder.ondataavailable = (e) => {
           if (e.data && e.data.size > 0) recordedChunks.push(e.data);
         };
         mediaRecorder.onstop = async () => {
-          const blob = new Blob(recordedChunks, { type: activeRecMime });
-          const filename = `ai-agent-${detectedMood}-${Date.now()}.${activeRecExt}`;
+          const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || activeRecMime });
+          const ext = (blob.type || '').includes('mp4') ? 'mp4' : activeRecExt;
+          const filename = `ai-agent-${detectedMood}-${Date.now()}.${ext}`;
 
           if (mode === 'download') {
             const url = URL.createObjectURL(blob);
@@ -1438,27 +1651,24 @@ Balas HANYA JSON murni:
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            statusText.textContent = `✅ Video (.${activeRecExt}) berhasil diunduh ke folder Download HP!`;
+            statusText.textContent = `✅ Video (.${ext}) berhasil diunduh ke folder Download HP!`;
           } else if (mode === 'webhook') {
             await sendVideoToWebhook(blob, filename);
           } else if (mode === 'share') {
             await shareVideoNative(blob, filename);
           }
         };
-        mediaRecorder.start();
+        mediaRecorder.start(250);
       }
 
       if (bgmAudioEl) {
         bgmAudioEl.currentTime = 0;
-        bgmAudioEl.play().catch(() => {});
+        await bgmAudioEl.play().catch(() => {});
       }
 
-      if (fullNarrationAudioUrl) {
-        const audio = new Audio(fullNarrationAudioUrl);
-        activeMasterVoice = audio;
-        const src = audioCtx.createMediaElementSource(audio);
-        src.connect(voiceGainNode);
-        audio.play().catch(() => {});
+      if (narrationAudioEl && fullNarrationAudioUrl) {
+        narrationAudioEl.currentTime = 0;
+        await narrationAudioEl.play().catch(() => {});
       } else if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
         const combinedText = storyboard.map(s => s.subtitle).join('. ');
@@ -1476,10 +1686,7 @@ Balas HANYA JSON murni:
       cancelAnimationFrame(animFrameId);
 
       if (bgmAudioEl) bgmAudioEl.pause();
-      if (activeMasterVoice) {
-        activeMasterVoice.pause();
-        activeMasterVoice = null;
-      }
+      if (narrationAudioEl) narrationAudioEl.pause();
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
       if (currentExportMode !== 'preview' && mediaRecorder && mediaRecorder.state !== 'inactive') {
@@ -1498,7 +1705,7 @@ Balas HANYA JSON murni:
       currentExportMode = 'preview';
       statusText.textContent = completed
         ? 'Selesai! Pilih ⬇ Download, 🚀 Kirim Webhook, atau 📤 Share.'
-        : `Dijeda pada Babak ${currentPreviewIdx + 1}/${storyboard.length}.`;
+        : 'Pemutaran dihentikan.';
     }
 
     // Render pratinjau awal
@@ -1507,7 +1714,6 @@ Balas HANYA JSON murni:
     btnGenerate.addEventListener('click', runAiAgent);
     btnPlay.addEventListener('click', () => startPlayback('preview'));
     btnStop.addEventListener('click', () => stopPlayback(false));
-    btnRerollVisual.addEventListener('click', handleRerollCurrentSceneVisual);
     btnDownload.addEventListener('click', () => startPlayback('download'));
     btnWebhook.addEventListener('click', () => startPlayback('webhook'));
     btnShare.addEventListener('click', () => startPlayback('share'));
