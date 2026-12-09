@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ai-agent-studio-v4.4';
+const CACHE_NAME = 'ai-agent-studio-v4.5';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', (event) => {
@@ -16,7 +16,6 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Strategi Network-First: Selalu ambil versi terbaru jika online, fallback ke cache jika offline
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
