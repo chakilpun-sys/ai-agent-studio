@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#07090e" />
   <link rel="manifest" href="./manifest.json" />
-  <title>AI Agent Studio v4.7 — Autonomous PWA</title>
+  <title>AI Agent Studio v5.0 — Autonomous PWA</title>
   <style>
     * {
       box-sizing: border-box;
@@ -53,8 +53,8 @@
     .loader-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(7, 9, 14, 0.88);
-      backdrop-filter: blur(5px);
+      background: rgba(7, 9, 14, 0.9);
+      backdrop-filter: blur(6px);
       display: none;
       flex-direction: column;
       align-items: center;
@@ -108,11 +108,17 @@
       font-size: 12px;
       color: #94a3b8;
       background: #111520;
-      padding: 8px 12px;
+      padding: 9px 12px;
       border-radius: 10px;
       border: 1px solid #202838;
       text-align: center;
-      line-height: 1.4;
+      line-height: 1.45;
+    }
+
+    .status-box.error {
+      color: #fca5a5;
+      border-color: #7f1d1d;
+      background: #1c1013;
     }
 
     .panel {
@@ -278,24 +284,24 @@
       <div class="loader-overlay" id="loaderOverlay">
         <div class="spinner"></div>
         <div id="loaderText" style="font-size: 14px; font-weight: 600;">AI Agent bekerja...</div>
-        <div id="loaderSub" style="font-size: 12px; color: #94a3b8;">Menganalisis topik, POV, visual, & sinkronisasi suara</div>
+        <div id="loaderSub" style="font-size: 12px; color: #94a3b8;">Merakit naskah HOOK → CTA, visual, & klip suara per babak</div>
       </div>
     </div>
 
     <!-- Baris Kontrol Pemutaran -->
     <div class="btn-row">
-      <button class="btn-play" id="btnPlay">▶ Putar</button>
+      <button class="btn-play" id="btnPlay" disabled>▶ Putar</button>
       <button class="btn-stop" id="btnStop">⏹ Stop</button>
     </div>
 
     <!-- Baris Kontrol Ekspor & Auto-Post -->
     <div class="btn-row">
-      <button class="btn-download" id="btnDownload" disabled>⬇ Download</button>
+      <button class="btn-download" id="btnDownload" disabled>⬇ Download MP4</button>
       <button class="btn-webhook" id="btnWebhook" disabled>🚀 Kirim Webhook</button>
       <button class="btn-share" id="btnShare" disabled>📤 Share</button>
     </div>
 
-    <div class="status-box" id="statusText">Ketik ide atau berita apa saja di bawah, AI otomatis merakit Hook, isi, CTA, visual & suara.</div>
+    <div class="status-box" id="statusText">Ketik topik atau berita di bawah. AI merakit 4 babak (HOOK → BUILD-UP → CLIMAX → CTA) dengan sinkronisasi audio per babak.</div>
 
     <!-- 1 Kotak Perintah Otonom + Dropdown Saran Ide -->
     <div class="panel">
@@ -339,19 +345,27 @@
               <input type="range" id="voiceVolSlider" min="0" max="1" step="0.05" value="1" />
             </div>
             <div class="slider-row">
-              <div class="slider-header"><span>🎵 Volume BGM & SFX</span><span id="bgmVolVal">45%</span></div>
-              <input type="range" id="bgmVolSlider" min="0" max="1" step="0.05" value="0.45" />
+              <div class="slider-header"><span>🎵 Volume BGM & SFX</span><span id="bgmVolVal">42%</span></div>
+              <input type="range" id="bgmVolSlider" min="0" max="1" step="0.05" value="0.42" />
             </div>
           </div>
         </div>
       </details>
     </div>
 
-    <div class="version-footer">AI Agent Studio v4.7 • PWA Auto-Update Build</div>
+    <div class="version-footer">AI Agent Studio v5.0 • Sample-Accurate Audio Engine</div>
   </div>
 
   <script>
+    // Auto-update Service Worker tanpa nyangkut versi lama
     if ('serviceWorker' in navigator) {
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!refreshing) {
+          refreshing = true;
+          window.location.reload();
+        }
+      });
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').then((reg) => {
           reg.update().catch(() => {});
@@ -384,6 +398,11 @@
     const ideaList = document.getElementById('ideaList');
     const ideaSourceLabel = document.getElementById('ideaSourceLabel');
     const btnRefreshIdeas = document.getElementById('btnRefreshIdeas');
+
+    function setStatus(msg, isError = false) {
+      statusText.textContent = msg;
+      statusText.classList.toggle('error', Boolean(isError));
+    }
 
     geminiKeyInput.value = localStorage.getItem('agent_gemini_key') || '';
     geminiKeyInput.addEventListener('input', () => {
@@ -549,23 +568,23 @@ Balas HANYA JSON murni:
     });
 
     // ==========================================
-    // 1. MESIN AUDIO HARMONIS + SFX + NARATOR
+    // 1. PURE WEB AUDIO ENGINE (100% REKAM UTUH KE MP4)
     // ==========================================
     let audioCtx = null;
     let masterDest = null;
     let voiceGainNode = null;
+    let voiceAnalyser = null;
     let bgmGainNode = null;
     let sfxGainNode = null;
-    let bgmAudioEl = null;
-    let narrationAudioEl = null;
-    let narrationMediaSource = null;
+    let keepAliveGain = null;
+    let keepAliveOsc = null;
+
+    let bgmLoopBuffer = null;
+    let bgmLoopSource = null;
     let sfxHookBuffer = null;
     let sfxTransitionBuffer = null;
+    let activeVoiceSource = null;
     let detectedMood = 'satire';
-    let hasValidNarrationVoice = false;
-    let useSpeechFallback = false;
-    let speechSceneIdx = 0;
-    let speechBoundaryTime = 0;
     let socialMetadata = { title: '', description: '', hashtags: '' };
 
     async function ensureAudioGraphReady() {
@@ -574,34 +593,55 @@ Balas HANYA JSON murni:
         audioCtx = new AC();
         masterDest = audioCtx.createMediaStreamDestination();
 
+        // Voice bus + realtime analyser untuk sidechain auto-ducking
         voiceGainNode = audioCtx.createGain();
         voiceGainNode.gain.value = parseFloat(voiceVolSlider.value);
-        voiceGainNode.connect(audioCtx.destination);
-        voiceGainNode.connect(masterDest);
+        voiceAnalyser = audioCtx.createAnalyser();
+        voiceAnalyser.fftSize = 256;
+        voiceGainNode.connect(voiceAnalyser);
+        voiceAnalyser.connect(audioCtx.destination);
+        voiceAnalyser.connect(masterDest);
 
+        // BGM bus
         bgmGainNode = audioCtx.createGain();
         bgmGainNode.gain.value = parseFloat(bgmVolSlider.value);
         bgmGainNode.connect(audioCtx.destination);
         bgmGainNode.connect(masterDest);
 
+        // SFX bus
         sfxGainNode = audioCtx.createGain();
-        sfxGainNode.gain.value = Math.min(1, parseFloat(bgmVolSlider.value) * 1.15);
+        sfxGainNode.gain.value = Math.min(1, parseFloat(bgmVolSlider.value) * 1.1);
         sfxGainNode.connect(audioCtx.destination);
         sfxGainNode.connect(masterDest);
+
+        // Keep-alive ultra-low carrier agar muxer MP4 Android tidak memutus trek audio
+        keepAliveGain = audioCtx.createGain();
+        keepAliveGain.gain.value = 0.00015;
+        keepAliveOsc = audioCtx.createOscillator();
+        keepAliveOsc.frequency.value = 440;
+        keepAliveOsc.connect(keepAliveGain);
+        keepAliveGain.connect(masterDest);
+        keepAliveOsc.start();
       }
       if (audioCtx.state === 'suspended') {
-        await audioCtx.resume().catch(() => {});
+        await audioCtx.resume();
       }
     }
 
-    function applyBgmDucking(isDucking) {
-      if (!bgmGainNode || !audioCtx) return;
+    const voiceEnvelopeData = new Uint8Array(128);
+    function updateDynamicBgmDucking() {
+      if (!bgmGainNode || !voiceAnalyser || !audioCtx) return;
+      voiceAnalyser.getByteTimeDomainData(voiceEnvelopeData);
+      let sumSq = 0;
+      for (let i = 0; i < voiceEnvelopeData.length; i++) {
+        const v = (voiceEnvelopeData[i] - 128) / 128;
+        sumSq += v * v;
+      }
+      const rms = Math.sqrt(sumSq / voiceEnvelopeData.length);
+      const isSpeaking = rms > 0.018;
       const baseVol = parseFloat(bgmVolSlider.value);
-      // Ducking lembut (65% dari slider) agar musik harmonis tetap terdengar jelas
-      const targetVol = isDucking ? baseVol * 0.65 : baseVol;
-      const now = audioCtx.currentTime;
-      bgmGainNode.gain.cancelScheduledValues(now);
-      bgmGainNode.gain.setTargetAtTime(targetVol, now, 0.14);
+      const targetVol = isSpeaking ? baseVol * 0.52 : baseVol;
+      bgmGainNode.gain.setTargetAtTime(targetVol, audioCtx.currentTime, 0.07);
     }
 
     voiceVolSlider.addEventListener('input', () => {
@@ -612,71 +652,42 @@ Balas HANYA JSON murni:
     bgmVolSlider.addEventListener('input', () => {
       const val = parseFloat(bgmVolSlider.value);
       document.getElementById('bgmVolVal').textContent = `${Math.round(val * 100)}%`;
-      if (sfxGainNode) sfxGainNode.gain.value = Math.min(1, val * 1.15);
-      applyBgmDucking(Boolean(hasValidNarrationVoice && narrationAudioEl && !narrationAudioEl.paused && !narrationAudioEl.ended));
+      if (bgmGainNode && audioCtx) bgmGainNode.gain.setTargetAtTime(val, audioCtx.currentTime, 0.05);
+      if (sfxGainNode) sfxGainNode.gain.value = Math.min(1, val * 1.1);
     });
-
-    function renderSamplesToWavUrl(samples, sampleRate = 24000) {
-      const len = samples.length * 2;
-      const buffer = new ArrayBuffer(44 + len);
-      const view = new DataView(buffer);
-      const writeStr = (off, s) => {
-        for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
-      };
-      writeStr(0, 'RIFF');
-      view.setUint32(4, 36 + len, true);
-      view.setUint8(8, 87); view.setUint8(9, 65); view.setUint8(10, 86); view.setUint8(11, 69);
-      writeStr(12, 'fmt ');
-      view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true);
-      view.setUint16(22, 1, true);
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, sampleRate * 2, true);
-      view.setUint16(32, 2, true);
-      view.setUint16(34, 16, true);
-      writeStr(36, 'data');
-      view.setUint32(40, len, true);
-
-      let offset = 44;
-      for (let i = 0; i < samples.length; i++, offset += 2) {
-        const s = Math.max(-1, Math.min(1, samples[i]));
-        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-      }
-      return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
-    }
 
     function buildProceduralSfxBuffers() {
       if (!audioCtx) return;
       const sr = audioCtx.sampleRate;
 
-      // 1. Hook Chime + Sub Impact (pembuka yang menarik perhatian)
-      const hookLen = Math.floor(sr * 0.42);
+      // 1. Hook Impact + Warm Chime (pembuka 3 detik pertama)
+      const hookLen = Math.floor(sr * 0.45);
       sfxHookBuffer = audioCtx.createBuffer(1, hookLen, sr);
       const hData = sfxHookBuffer.getChannelData(0);
       for (let i = 0; i < hookLen; i++) {
         const t = i / sr;
-        const sub = Math.sin(2 * Math.PI * (95 - t * 65) * t) * Math.exp(-t * 9) * 0.55;
-        const chime1 = Math.sin(2 * Math.PI * 523.25 * t) * Math.exp(-t * 8) * 0.25;
-        const chime2 = t > 0.07 ? Math.sin(2 * Math.PI * 659.25 * (t - 0.07)) * Math.exp(-(t - 0.07) * 7) * 0.25 : 0;
-        hData[i] = sub + chime1 + chime2;
+        const sub = Math.sin(2 * Math.PI * (88 - t * 55) * t) * Math.exp(-t * 8.5) * 0.55;
+        const c1 = Math.sin(2 * Math.PI * 523.25 * t) * Math.exp(-t * 7.5) * 0.24;
+        const c2 = t > 0.08 ? Math.sin(2 * Math.PI * 659.25 * (t - 0.08)) * Math.exp(-(t - 0.08) * 6.5) * 0.24 : 0;
+        hData[i] = Math.tanh((sub + c1 + c2) * 1.1);
       }
 
-      // 2. Soft Air Whoosh (perpindahan babak halus, tidak kasar)
-      const trLen = Math.floor(sr * 0.28);
+      // 2. Soft Air Transition (perpindahan babak)
+      const trLen = Math.floor(sr * 0.26);
       sfxTransitionBuffer = audioCtx.createBuffer(1, trLen, sr);
       const tData = sfxTransitionBuffer.getChannelData(0);
       let lp = 0;
       for (let i = 0; i < trLen; i++) {
         const t = i / sr;
-        const env = Math.sin((t / 0.28) * Math.PI);
+        const env = Math.sin((t / 0.26) * Math.PI);
         const white = Math.random() * 2 - 1;
-        lp = lp * 0.84 + white * 0.16;
-        const tone = Math.sin(2 * Math.PI * (180 + env * 140) * t) * 0.22;
-        tData[i] = (lp * 0.55 + tone) * env * 0.65;
+        lp = lp * 0.85 + white * 0.15;
+        const sweep = Math.sin(2 * Math.PI * (165 + env * 130) * t) * 0.2;
+        tData[i] = (lp * 0.5 + sweep) * env * 0.6;
       }
     }
 
-    function playSceneSfx(type = 'transition') {
+    function playSceneSfx(type = 'transition', when = 0) {
       if (!audioCtx || !sfxGainNode) return;
       if (!sfxHookBuffer || !sfxTransitionBuffer) buildProceduralSfxBuffers();
       const buf = type === 'hook' ? sfxHookBuffer : sfxTransitionBuffer;
@@ -684,23 +695,26 @@ Balas HANYA JSON murni:
       const src = audioCtx.createBufferSource();
       src.buffer = buf;
       src.connect(sfxGainNode);
-      src.start();
+      src.start(when || audioCtx.currentTime);
     }
 
-    // BGM Harmonis Berlapis (Warm Pad + Melodi Petik Halus + Bass Lembut)
-    async function buildHarmoniousBgm(mood) {
+    // BGM Harmonis Modern (AudioBuffer Stereo-Rich Lo-Fi/Ambient Electric Piano)
+    async function buildHarmoniousBgmBuffer(mood) {
       await ensureAudioGraphReady();
       buildProceduralSfxBuffers();
-      const sr = 24000;
+      const sr = audioCtx.sampleRate;
       const loopSec = 9.6;
-      const bgmSamples = new Float32Array(Math.floor(sr * loopSec));
+      const totalSamples = Math.floor(sr * loopSec);
+      const buffer = audioCtx.createBuffer(2, totalSamples, sr);
+      const chL = buffer.getChannelData(0);
+      const chR = buffer.getChannelData(1);
 
       const progressions = {
         satire: [
-          { chord: [130.81, 196.00, 246.94, 293.66], melody: [392.00, 440.00, 493.88, 392.00] },
-          { chord: [110.00, 164.81, 220.00, 261.63], melody: [329.63, 392.00, 329.63, 261.63] },
-          { chord: [87.31, 130.81, 196.00, 220.00],  melody: [293.66, 329.63, 392.00, 440.00] },
-          { chord: [98.00, 146.83, 196.00, 246.94],  melody: [392.00, 349.23, 329.63, 293.66] }
+          { chord: [130.81, 196.00, 246.94, 293.66], melody: [392.00, 440.00, 493.88, 392.00] }, // Cmaj9
+          { chord: [110.00, 164.81, 220.00, 261.63], melody: [329.63, 392.00, 329.63, 261.63] }, // Am7
+          { chord: [87.31, 130.81, 196.00, 220.00],  melody: [293.66, 329.63, 392.00, 440.00] }, // Fadd9
+          { chord: [98.00, 146.83, 196.00, 246.94],  melody: [392.00, 349.23, 329.63, 293.66] }  // G6
         ],
         kids: [
           { chord: [261.63, 329.63, 392.00, 493.88], melody: [523.25, 587.33, 659.25, 783.99] },
@@ -729,12 +743,12 @@ Balas HANYA JSON murni:
       };
 
       const bars = progressions[mood] || progressions.satire;
-      const barLen = bgmSamples.length / bars.length;
+      const barLen = totalSamples / bars.length;
       const stepDur = (barLen / sr) / 4;
-      let lp1 = 0;
-      let lp2 = 0;
+      let lpL1 = 0, lpL2 = 0;
+      let lpR1 = 0, lpR2 = 0;
 
-      for (let i = 0; i < bgmSamples.length; i++) {
+      for (let i = 0; i < totalSamples; i++) {
         const t = i / sr;
         const bIdx = Math.floor(i / barLen);
         const localT = (i % barLen) / sr;
@@ -744,174 +758,80 @@ Balas HANYA JSON murni:
         const env = Math.sin(Math.min(1, localT / 0.35) * (Math.PI / 2))
                   * Math.sin(Math.min(1, (barDur - localT) / 0.35) * (Math.PI / 2));
 
-        // 1. Warm Chord Pad
-        let pad = 0;
+        // Warm stereo detuned Rhodes pad
+        let padL = 0;
+        let padR = 0;
         bar.chord.forEach((freq, idx) => {
-          const w = idx === 0 ? 0.34 : 0.2;
-          pad += (Math.sin(2 * Math.PI * freq * t) + 0.16 * Math.sin(2 * Math.PI * freq * 2 * t)) * w;
+          const w = idx === 0 ? 0.35 : 0.2;
+          const detune = (idx % 2 === 0 ? 1 : -1) * 0.45;
+          padL += (Math.sin(2 * Math.PI * (freq + detune) * t) + 0.14 * Math.sin(2 * Math.PI * freq * 2 * t)) * w;
+          padR += (Math.sin(2 * Math.PI * (freq - detune) * t) + 0.14 * Math.sin(2 * Math.PI * freq * 2 * t)) * w;
         });
-        lp1 = lp1 + 0.08 * (pad - lp1);
-        lp2 = lp2 + 0.08 * (lp1 - lp2);
 
-        // 2. Melodi petik piano/bell harmonis (4 ketukan per bar)
+        lpL1 = lpL1 + 0.065 * (padL - lpL1);
+        lpL2 = lpL2 + 0.065 * (lpL1 - lpL2);
+        lpR1 = lpR1 + 0.065 * (padR - lpR1);
+        lpR2 = lpR2 + 0.065 * (lpR1 - lpR2);
+
+        // Soft bell/electric-piano pluck
         const stepIdx = Math.min(3, Math.floor(localT / stepDur));
         const stepLocalT = localT - stepIdx * stepDur;
         const mFreq = bar.melody[stepIdx];
-        const pluckEnv = Math.exp(-stepLocalT * 4.5);
-        const pluck = (Math.sin(2 * Math.PI * mFreq * stepLocalT) * 0.7 +
-                       Math.sin(2 * Math.PI * mFreq * 2 * stepLocalT) * 0.2) * pluckEnv * 0.22;
+        const pluckEnv = Math.exp(-stepLocalT * 4.2);
+        const pluck = (Math.sin(2 * Math.PI * mFreq * stepLocalT) * 0.72 +
+                       Math.sin(2 * Math.PI * mFreq * 2 * stepLocalT) * 0.18) * pluckEnv * 0.21;
 
-        // 3. Soft warm bass pulse
-        const bassEnv = Math.exp(-localT * 1.4);
+        // Warm sub bass
+        const bassEnv = Math.exp(-localT * 1.25);
         const bass = Math.sin(2 * Math.PI * (bar.chord[0] * 0.5) * t) * bassEnv * 0.28;
 
-        bgmSamples[i] = Math.max(-0.95, Math.min(0.95, (lp2 * env * 0.75 + pluck + bass) * 0.62));
+        chL[i] = Math.tanh((lpL2 * env * 0.78 + pluck * 0.92 + bass) * 0.85) * 0.62;
+        chR[i] = Math.tanh((lpR2 * env * 0.78 + pluck * 1.08 + bass) * 0.85) * 0.62;
       }
 
-      if (bgmAudioEl) {
-        bgmAudioEl.pause();
-        URL.revokeObjectURL(bgmAudioEl.src);
-      }
-      bgmAudioEl = new Audio(renderSamplesToWavUrl(bgmSamples, sr));
-      bgmAudioEl.loop = true;
-
-      const bgmSrc = audioCtx.createMediaElementSource(bgmAudioEl);
-      bgmSrc.connect(bgmGainNode);
+      bgmLoopBuffer = buffer;
     }
 
-    async function prepareNarrationAudioElement(url) {
-      await ensureAudioGraphReady();
-      if (!url) {
-        hasValidNarrationVoice = false;
-        return null;
-      }
-      if (!narrationAudioEl) {
-        narrationAudioEl = new Audio();
-        narrationAudioEl.preload = 'auto';
-        narrationMediaSource = audioCtx.createMediaElementSource(narrationAudioEl);
-        narrationMediaSource.connect(voiceGainNode);
-      }
-      narrationAudioEl.src = url;
-      narrationAudioEl.currentTime = 0;
-
-      await new Promise((resolve) => {
-        if (narrationAudioEl.readyState >= 2 && Number.isFinite(narrationAudioEl.duration) && narrationAudioEl.duration > 0) {
-          resolve();
-          return;
-        }
-        const onReady = () => { cleanup(); resolve(); };
-        const onErr = () => { cleanup(); resolve(); };
-        const cleanup = () => {
-          narrationAudioEl.removeEventListener('canplaythrough', onReady);
-          narrationAudioEl.removeEventListener('loadedmetadata', onReady);
-          narrationAudioEl.removeEventListener('error', onErr);
-        };
-        narrationAudioEl.addEventListener('canplaythrough', onReady, { once: true });
-        narrationAudioEl.addEventListener('loadedmetadata', onReady, { once: true });
-        narrationAudioEl.addEventListener('error', onErr, { once: true });
-        narrationAudioEl.load();
-        setTimeout(onReady, 2200);
-      });
-
-      hasValidNarrationVoice = Boolean(narrationAudioEl.duration && Number.isFinite(narrationAudioEl.duration) && narrationAudioEl.duration > 0.5);
-      return narrationAudioEl;
+    function startBgmLoop() {
+      stopBgmLoop();
+      if (!audioCtx || !bgmLoopBuffer || !bgmGainNode) return;
+      bgmLoopSource = audioCtx.createBufferSource();
+      bgmLoopSource.buffer = bgmLoopBuffer;
+      bgmLoopSource.loop = true;
+      bgmLoopSource.connect(bgmGainNode);
+      bgmLoopSource.start(audioCtx.currentTime);
     }
 
-    function computeFallbackSceneBoundaries(scenes) {
-      const weights = scenes.map((s) => {
-        const txt = s.subtitle || '';
-        const pauses = (txt.match(/\.\.\.|[?!.,]/g) || []).length * 6;
-        return Math.max(12, txt.length + pauses);
-      });
-      const totalW = weights.reduce((a, b) => a + b, 0);
-      let acc = 0;
-      return weights.map((w) => {
-        const start = acc / totalW;
-        acc += w;
-        return { startRatio: start, endRatio: acc / totalW };
-      });
-    }
-
-    async function computeAudioDrivenSceneBoundaries(audioUrl, scenes) {
-      const fallbackRatios = computeFallbackSceneBoundaries(scenes);
-      if (!audioUrl) return fallbackRatios;
-
-      try {
-        await ensureAudioGraphReady();
-        const resp = await fetch(audioUrl);
-        const arrayBuf = await resp.arrayBuffer();
-        const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
-        const data = audioBuf.getChannelData(0);
-        const sr = audioBuf.sampleRate;
-        const totalSamples = data.length;
-
-        const winSize = Math.floor(sr * 0.05);
-        const numWins = Math.floor(totalSamples / winSize);
-        const energies = new Float32Array(numWins);
-        for (let w = 0; w < numWins; w++) {
-          let sum = 0;
-          const base = w * winSize;
-          for (let j = 0; j < winSize; j++) {
-            const v = data[base + j];
-            sum += v * v;
-          }
-          energies[w] = Math.sqrt(sum / winSize);
-        }
-
-        const splitPoints = [0];
-        for (let i = 0; i < scenes.length - 1; i++) {
-          const targetRatio = fallbackRatios[i].endRatio;
-          const targetWin = Math.floor(targetRatio * numWins);
-          const searchRadius = Math.floor(1.1 / 0.05);
-          const minWin = Math.max(splitPoints[i] + 10, targetWin - searchRadius);
-          const maxWin = Math.min(numWins - 10, targetWin + searchRadius);
-
-          let bestWin = targetWin;
-          let lowestEnergy = Infinity;
-          for (let w = minWin; w <= maxWin; w++) {
-            const localE = (energies[w - 1] + energies[w] + energies[w + 1]) / 3;
-            if (localE < lowestEnergy) {
-              lowestEnergy = localE;
-              bestWin = w;
-            }
-          }
-          splitPoints.push(bestWin);
-        }
-        splitPoints.push(numWins);
-
-        return scenes.map((_, idx) => ({
-          startRatio: splitPoints[idx] / numWins,
-          endRatio: splitPoints[idx + 1] / numWins
-        }));
-      } catch {
-        return fallbackRatios;
+    function stopBgmLoop() {
+      if (bgmLoopSource) {
+        try { bgmLoopSource.stop(); } catch {}
+        try { bgmLoopSource.disconnect(); } catch {}
+        bgmLoopSource = null;
       }
     }
 
     // ==========================================
     // 2. DATA STORYBOARD DEFAULT
     // ==========================================
-    let fullNarrationAudioUrl = null;
     let storyboard = [
       {
         beatRole: 'HOOK',
-        tag: 'HOOK • PWA v4.7',
+        tag: 'HOOK • STUDIO v5.0',
         title: 'SIAP PRODUKSI',
-        subtitle: 'Ketik topik apa saja di bawah... AI otomatis merakit HOOK tajam, isi cerita, dan CTA komentar!',
+        subtitle: 'Ketik topik apa saja di bawah... AI merakit 4 babak presisi dengan sinkronisasi audio mutlak!',
         palette: ['#0f172a', '#1e3a8a', '#38bdf8'],
         particleType: 'stars',
         cameraAngle: 'wide',
         cameraMove: 'zoom_in',
         cutInMidScene: true,
         layers: { bgImg: null, mainImg: null, propImg: null },
-        startRatio: 0,
-        endRatio: 1,
-        duration: 5000
+        audioBuffer: null,
+        durationSec: 4.5
       }
     ];
 
     // ==========================================
-    // 3. OTAK AI AGENT OTONOM (HOOK -> ISI -> CTA TEGAS)
+    // 3. AI CREATIVE DIRECTOR & PER-SCENE AUDIOBUFFER SLICER
     // ==========================================
     function svgToImage(svgCode) {
       return new Promise((resolve) => {
@@ -949,25 +869,27 @@ Balas HANYA JSON murni:
 Input pengguna: "${userPrompt}"
 
 TUGAS ANALISIS OTONOMMU:
-1. Analisis konteks input pengguna dan pilih SATU "detectedMood" paling tepat:
-   - "satire": jika topik menyangkut berita hangat, tren sosial, keuangan/kripto, atau fenomena sehari-hari yang cocok dibungkus KOMEDI SATIR / LAWAN ARUS (Contrarian POV).
-   - "kids": jika topik berupa edukasi anak, fabel hewan, atau pertanyaan lucu anak-anak.
-   - "mystery": jika topik bernuansa horor, legenda urban, konspirasi, atau sejarah gelap.
-   - "facts": jika topik berupa fakta sains unik, psikologi, atau pengetahuan umum mengejutkan.
-   - "calm": jika topik berupa motivasi, refleksi hidup, atau kutipan tenang.
-2. Tentukan "chosenPov" secara cerdas.
-3. Buat tepat 4 adegan dengan alur WAJIB berikut:
-   - Adegan 1 ("beatRole": "HOOK", "tag": "HOOK"): Kalimat pembuka yang menghentikan scroll di 3 detik pertama (pertanyaan menohok, fakta mengejutkan, atau pernyataan kontroversial).
-   - Adegan 2 ("beatRole": "BUILDUP", "tag": "FAKTA & REALITA"): Penjelasan inti / konflik yang membangun rasa penasaran.
-   - Adegan 3 ("beatRole": "CLIMAX", "tag": "PLOT TWIST"): Puncak cerita atau punchline utama yang mengena.
-   - Adegan 4 ("beatRole": "PAYOFF_CTA", "tag": "KESIMPULAN & CTA"): Kesimpulan singkat yang WAJIB diakhiri kalimat ajakan interaksi eksplisit (CTA), seperti mengajak penonton memilih kubu atau menulis pendapat di kolom komentar!
-4. RITME NASKAH: Bahasa Indonesia percakapan hidup. Gunakan "..." untuk jeda dramatis, "?!" atau "!" untuk intonasi naik, dan HURUF KAPITAL pada 1-2 kata kunci per adegan (9-15 kata per adegan).
-5. ${SVG_ART_RULES}
+1. Pilih SATU "detectedMood" paling tepat:
+   - "satire": berita hangat, tren sosial, keuangan/kripto, atau fenomena sehari-hari dengan KOMEDI SATIR / LAWAN ARUS.
+   - "kids": edukasi anak, fabel hewan, atau pertanyaan lucu anak-anak.
+   - "mystery": horor, legenda urban, konspirasi, atau sejarah gelap.
+   - "facts": fakta sains unik, psikologi, atau pengetahuan mengejutkan.
+   - "calm": motivasi, refleksi hidup, atau kutipan tenang.
+2. Buat TEPAT 4 ADEGAN berurutan dengan struktur ketat ini:
+   - Adegan 1 ("beatRole": "HOOK", "tag": "HOOK"): Kalimat pembuka yang menghentikan scroll di 3 detik pertama (pertanyaan tajam, konflik, atau pernyataan kontroversial).
+   - Adegan 2 ("beatRole": "BUILDUP", "tag": "BUILD-UP"): Penjelasan inti / realita yang membangun ketegangan atau rasa penasaran.
+   - Adegan 3 ("beatRole": "CLIMAX", "tag": "CLIMAX"): Puncak cerita, plot twist, atau punchline utama yang paling mengena.
+   - Adegan 4 ("beatRole": "PAYOFF_CTA", "tag": "PAYOFF & CTA"): Kesimpulan singkat yang WAJIB diakhiri kalimat ajakan interaksi eksplisit (CTA) kepada penonton, misalnya mengajak memilih kubu atau menulis pendapat di kolom komentar!
+3. ATURAN NASKAH (PENTING UNTUK AUDIO):
+   - Bahasa Indonesia percakapan alami (8-14 kata per adegan).
+   - JANGAN gunakan tanda titik-titik panjang ("...") karena membuat jeda diam terlalu lama! Gunakan koma (",") atau tanda seru ("!") atau tanda tanya ("?") agar ritme cepat dan padat.
+   - Gunakan HURUF KAPITAL pada 1-2 kata kunci per adegan untuk penekanan intonasi.
+4. ${SVG_ART_RULES}
    Buat 3 lapisan SVG per adegan:
    - "bgSvg": viewBox='0 0 720 1280' latar pemandangan berlapis.
    - "mainSvg": viewBox='0 0 500 500' (transparan) subjek figuratif utama yang ekspresif.
    - "propSvg": viewBox='0 0 500 500' (transparan) 2-3 properti nyata pendukung di sekeliling subjek.
-6. Buat juga metadata sosial media ("socialTitle", "socialDescription", "socialHashtags").
+5. Buat juga metadata sosial media ("socialTitle", "socialDescription", "socialHashtags").
 
 Balas HANYA JSON murni tanpa markdown:
 {
@@ -979,9 +901,9 @@ Balas HANYA JSON murni tanpa markdown:
   "scenes": [
     {
       "beatRole": "HOOK | BUILDUP | CLIMAX | PAYOFF_CTA",
-      "tag": "HOOK | FAKTA & REALITA | PLOT TWIST | KESIMPULAN & CTA",
+      "tag": "HOOK | BUILD-UP | CLIMAX | PAYOFF & CTA",
       "title": "JUDUL ADEGAN (maks 3 kata)",
-      "subtitle": "Naskah berirama dengan jeda ... dan penekanan KATA KUNCI!",
+      "subtitle": "Naskah padat berirama dengan penekanan KATA KUNCI!",
       "palette": ["#warnaAtas", "#warnaBawah", "#warnaAksen"],
       "particleType": "pilih: stars | bubbles | fireflies | dust | rain",
       "cameraAngle": "pilih: wide | medium | closeup | tilt",
@@ -998,7 +920,7 @@ Balas HANYA JSON murni tanpa markdown:
       for (let round = 0; round < 3; round++) {
         for (const model of TEXT_MODELS) {
           try {
-            loaderSub.textContent = `Model ${model} (percobaan ${round + 1}/3)...`;
+            loaderSub.textContent = `Menyusun naskah & visual via ${model} (${round + 1}/3)...`;
             const res = await fetch(
               `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
               {
@@ -1013,24 +935,24 @@ Balas HANYA JSON murni tanpa markdown:
             if (!res.ok) {
               const err = await res.json().catch(() => ({}));
               lastErr = new Error(err.error?.message || `HTTP ${res.status}`);
-              await sleep(700);
+              await sleep(800);
               continue;
             }
             const data = await res.json();
             let text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
             text = text.replace(/```json|```/g, '').trim();
             const parsed = JSON.parse(text);
-            if (parsed && Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
+            if (parsed && Array.isArray(parsed.scenes) && parsed.scenes.length >= 3) {
               return parsed;
             }
           } catch (e) {
             lastErr = e;
-            await sleep(700);
+            await sleep(800);
           }
         }
-        await sleep(1400 * (round + 1));
+        await sleep(1500 * (round + 1));
       }
-      throw lastErr || new Error('Server sedang sibuk (high demand). Silakan coba lagi sebentar.');
+      throw lastErr || new Error('Gagal menyusun storyboard dari Gemini API.');
     }
 
     function parseSampleRateFromMime(mimeType = '') {
@@ -1038,42 +960,128 @@ Balas HANYA JSON murni tanpa markdown:
       return match ? parseInt(match[1], 10) : 24000;
     }
 
-    function pcmBase64ToWavUrl(base64, sampleRate = 24000) {
-      const binary = atob(base64);
-      const pcmLen = binary.length;
-      const buffer = new ArrayBuffer(44 + pcmLen);
-      const view = new DataView(buffer);
-      const writeStr = (off, s) => {
-        for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
-      };
-      writeStr(0, 'RIFF');
-      view.setUint32(4, 36 + pcmLen, true);
-      view.setUint8(8, 87); view.setUint8(9, 65); view.setUint8(10, 86); view.setUint8(11, 69);
-      writeStr(12, 'fmt ');
-      view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true);
-      view.setUint16(22, 1, true);
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, sampleRate * 2, true);
-      view.setUint16(32, 2, true);
-      view.setUint16(34, 16, true);
-      writeStr(36, 'data');
-      view.setUint32(40, pcmLen, true);
-
-      const bytes = new Uint8Array(buffer, 44);
-      for (let i = 0; i < pcmLen; i++) bytes[i] = binary.charCodeAt(i);
-      return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
-    }
-
-    function base64ToBlobUrl(base64, mimeType = 'audio/wav') {
+    function base64ToUint8Array(base64) {
       const binary = atob(base64);
       const len = binary.length;
       const bytes = new Uint8Array(len);
       for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
-      return URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+      return bytes;
     }
 
-    async function generateSinglePassExpressiveVoice(apiKey, scenes, mood) {
+    // Konversi langsung PCM 16-bit LE atau encoded audio menjadi Web Audio AudioBuffer murni
+    async function decodeGeminiAudioPartToBuffer(audioPart) {
+      await ensureAudioGraphReady();
+      const mime = (audioPart.inlineData.mimeType || 'audio/pcm').toLowerCase();
+      const bytes = base64ToUint8Array(audioPart.inlineData.data);
+
+      if (mime.includes('pcm') || mime.includes('l16') || mime.includes('raw')) {
+        const sr = parseSampleRateFromMime(mime);
+        const numSamples = Math.floor(bytes.byteLength / 2);
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const audioBuf = audioCtx.createBuffer(1, numSamples, sr);
+        const ch = audioBuf.getChannelData(0);
+        for (let i = 0; i < numSamples; i++) {
+          ch[i] = view.getInt16(i * 2, true) / 32768.0;
+        }
+        return audioBuf;
+      }
+
+      const arrayBuf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      return await audioCtx.decodeAudioData(arrayBuf);
+    }
+
+    // Potong & pangkas keheningan agar setiap babak punya AudioBuffer sendiri dengan 0 ms delay!
+    function sliceBufferIntoGaplessSceneClips(masterBuffer, scenes) {
+      const sr = masterBuffer.sampleRate;
+      const raw = masterBuffer.getChannelData(0);
+      const total = raw.length;
+
+      // 1. Pangkas silence awal & akhir master audio (sisakan 40ms padding)
+      const ampThresh = 0.012;
+      let startIdx = 0;
+      while (startIdx < total && Math.abs(raw[startIdx]) < ampThresh) startIdx++;
+      let endIdx = total - 1;
+      while (endIdx > startIdx && Math.abs(raw[endIdx]) < ampThresh) endIdx--;
+
+      const pad = Math.floor(sr * 0.04);
+      startIdx = Math.max(0, startIdx - pad);
+      endIdx = Math.min(total - 1, endIdx + pad);
+
+      const trimmedLen = Math.max(Math.floor(sr * 0.5), endIdx - startIdx + 1);
+      const trimmed = raw.subarray(startIdx, startIdx + trimmedLen);
+
+      // 2. Hitung bobot karakter per babak
+      const weights = scenes.map((s) => Math.max(8, (s.subtitle || '').replace(/\s+/g, ' ').trim().length));
+      const totalW = weights.reduce((a, b) => a + b, 0);
+      const targetEndRatios = [];
+      let acc = 0;
+      for (let i = 0; i < scenes.length; i++) {
+        acc += weights[i];
+        targetEndRatios.push(acc / totalW);
+      }
+
+      // 3. Cari lembah energi (jeda antar kalimat) di sekitar batas target tiap babak
+      const winSize = Math.floor(sr * 0.03); // 30ms window
+      const numWins = Math.floor(trimmedLen / winSize);
+      const energies = new Float32Array(numWins);
+      for (let w = 0; w < numWins; w++) {
+        let sum = 0;
+        const base = w * winSize;
+        for (let j = 0; j < winSize; j++) {
+          const v = trimmed[base + j];
+          sum += v * v;
+        }
+        energies[w] = Math.sqrt(sum / winSize);
+      }
+
+      const splitSamples = [0];
+      for (let i = 0; i < scenes.length - 1; i++) {
+        const expectedSample = Math.floor(targetEndRatios[i] * trimmedLen);
+        const expectedWin = Math.floor(expectedSample / winSize);
+        const searchRadius = Math.floor(1.3 / 0.03); // +-1.3 detik
+        const minWin = Math.max(Math.floor(splitSamples[i] / winSize) + 12, expectedWin - searchRadius);
+        const maxWin = Math.min(numWins - 12, expectedWin + searchRadius);
+
+        let bestWin = expectedWin;
+        let lowestE = Infinity;
+        for (let w = minWin; w <= maxWin; w++) {
+          const avgE = (energies[w - 1] + energies[w] + energies[w + 1]) / 3;
+          if (avgE < lowestE) {
+            lowestE = avgE;
+            bestWin = w;
+          }
+        }
+        splitSamples.push(Math.min(trimmedLen - 1, bestWin * winSize));
+      }
+      splitSamples.push(trimmedLen);
+
+      // 4. Ekstrak tiap irisan menjadi AudioBuffer terpisah yang dipangkas silence-nya (0 ms dead-air!)
+      const fadeSamples = Math.floor(sr * 0.015); // 15ms micro-fade anti-klik
+      return scenes.map((_, idx) => {
+        let s0 = splitSamples[idx];
+        let s1 = splitSamples[idx + 1];
+
+        // Pangkas jeda diam panjang di awal/akhir klip babak ini (sisakan 35ms napas alami)
+        while (s0 < s1 - sr * 0.3 && Math.abs(trimmed[s0]) < ampThresh) s0++;
+        while (s1 > s0 + sr * 0.3 && Math.abs(trimmed[s1 - 1]) < ampThresh) s1--;
+        s0 = Math.max(splitSamples[idx], s0 - Math.floor(sr * 0.035));
+        s1 = Math.min(splitSamples[idx + 1], s1 + Math.floor(sr * 0.035));
+
+        const clipLen = Math.max(Math.floor(sr * 0.4), s1 - s0);
+        const clipBuf = audioCtx.createBuffer(1, clipLen, sr);
+        const out = clipBuf.getChannelData(0);
+
+        for (let k = 0; k < clipLen; k++) {
+          let sample = trimmed[s0 + k] || 0;
+          if (k < fadeSamples) sample *= k / fadeSamples;
+          else if (k > clipLen - fadeSamples) sample *= (clipLen - k) / fadeSamples;
+          out[k] = sample;
+        }
+        return clipBuf;
+      });
+    }
+
+    async function generatePerSceneAudioBuffers(apiKey, scenes, mood) {
       const voiceProfiles = {
         satire: 'Puck',
         kids: 'Aoede',
@@ -1082,20 +1090,26 @@ Balas HANYA JSON murni tanpa markdown:
         calm: 'Kore'
       };
       const actingDirections = {
-        satire: 'Bacakan dengan gaya kreator komedi satir yang tengil, cerdas, ekspresif, dan akrab seperti mengobrol dengan teman! Gunakan jeda alami pada tanda "...", naikkan nada penuh sarkasme lucu saat bertanya, dan tekankan kata-kata KAPITAL.',
-        kids: 'Bacakan dengan gaya pendongeng anak yang sangat ekspresif, ceria, dan penuh kejutan! Naikkan nada saat bertanya, beri jeda singkat pada tanda "...", dan ucapkan kata-kata KAPITAL dengan penuh semangat.',
-        mystery: 'Bacakan dengan dinamika horor/misteri yang mencekam dan TIDAK flat: mulai dengan bisikan penuh rasa ingin tahu pada kalimat pembuka, perlambat tempo dan turunkan nada di bagian tengah, lalu tekan kata-kata KAPITAL dengan suara berat dramatis.',
-        facts: 'Bacakan dengan gaya kreator fakta viral yang enerjik, ritmis, dan tajam: tempo cepat meyakinkan di awal (Hook), jeda mikro pada tanda "...", dan penekanan kuat penuh antusiasme pada kata-kata KAPITAL.',
-        calm: 'Bacakan dengan suara lembut, hangat, dan menyentuh hati: alunan nada naik-turun alami seperti berbicara dari hati ke hati, dengan jeda tenang pada tanda "...".'
+        satire: 'Bacakan dengan gaya kreator komedi satir yang tengil, cerdas, ekspresif, tempo cepat mengalir tanpa jeda panjang antar kalimat, dan tekankan kata-kata KAPITAL.',
+        kids: 'Bacakan dengan gaya pendongeng anak yang sangat ekspresif, ceria, ritme lincah tanpa jeda panjang, dan ucapkan kata-kata KAPITAL dengan penuh semangat.',
+        mystery: 'Bacakan dengan dinamika horor/misteri yang intens dan tidak flat: mulai penuh rasa ingin tahu di kalimat pembuka, lalu tekan kata-kata KAPITAL dengan suara berat dramatis.',
+        facts: 'Bacakan dengan gaya kreator fakta viral yang enerjik, ritmis, tajam, tempo cepat meyakinkan dari awal sampai akhir tanpa jeda lama.',
+        calm: 'Bacakan dengan suara lembut, hangat, dan menyentuh hati dengan alunan nada alami tanpa jeda diam yang terlalu panjang.'
       };
 
-      const combinedScript = scenes.map((s) => s.subtitle).join(' ... ');
-      const voiceName = voiceProfiles[mood] || 'Puck';
-      const ttsModels = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-flash'];
+      // Pisahkan dengan jeda kalimat normal (tanpa ' ... ') agar transisi antar babak padat & natural
+      const combinedScript = scenes
+        .map((s) => s.subtitle.replace(/\.\.\./g, ',').trim())
+        .join('\n');
 
-      for (let round = 0; round < 2; round++) {
+      const voiceName = voiceProfiles[mood] || 'Puck';
+      const ttsModels = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
+      let lastErrorMsg = 'Respons audio Gemini TTS kosong.';
+
+      for (let attempt = 0; attempt < 3; attempt++) {
         for (const model of ttsModels) {
           try {
+            loaderSub.textContent = `Merekam suara narator Gemini (${model}, percobaan ${attempt + 1}/3)...`;
             const res = await fetch(
               `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
               {
@@ -1104,7 +1118,7 @@ Balas HANYA JSON murni tanpa markdown:
                 body: JSON.stringify({
                   contents: [{
                     parts: [{
-                      text: `${actingDirections[mood] || actingDirections.satire}\n\nNaskah:\n"${combinedScript}"`
+                      text: `${actingDirections[mood] || actingDirections.satire}\n\nNaskah 4 babak:\n${combinedScript}`
                     }]
                   }],
                   generationConfig: {
@@ -1118,32 +1132,47 @@ Balas HANYA JSON murni tanpa markdown:
                 })
               }
             );
-            if (!res.ok) continue;
+
+            if (!res.ok) {
+              const errJson = await res.json().catch(() => ({}));
+              lastErrorMsg = `HTTP ${res.status} (${model}): ${errJson.error?.message || 'Gagal memanggil TTS'}`;
+              await sleep(1200 * (attempt + 1));
+              continue;
+            }
+
             const data = await res.json();
             const parts = data.candidates?.[0]?.content?.parts || [];
-            const audioPart = parts.find(p => p.inlineData && typeof p.inlineData.data === 'string' && p.inlineData.data.length > 100);
-            if (audioPart) {
-              const mime = audioPart.inlineData.mimeType || 'audio/pcm';
-              const base64 = audioPart.inlineData.data;
-              if (mime.toLowerCase().includes('pcm') || mime.toLowerCase().includes('l16') || mime.toLowerCase().includes('raw')) {
-                const sr = parseSampleRateFromMime(mime);
-                return pcmBase64ToWavUrl(base64, sr);
-              }
-              return base64ToBlobUrl(base64, mime);
+            const audioPart = parts.find(
+              (p) => p.inlineData && typeof p.inlineData.data === 'string' && p.inlineData.data.length > 200
+            );
+
+            if (!audioPart) {
+              lastErrorMsg = `Model ${model} tidak mengembalikan data audio.`;
+              continue;
             }
-          } catch {
-            // Lanjut ke fallback berikutnya
+
+            const masterBuffer = await decodeGeminiAudioPartToBuffer(audioPart);
+            if (!masterBuffer || masterBuffer.duration < 1.0) {
+              lastErrorMsg = 'Durasi audio TTS terlalu pendek atau rusak.';
+              continue;
+            }
+
+            return sliceBufferIntoGaplessSceneClips(masterBuffer, scenes);
+          } catch (err) {
+            lastErrorMsg = err.message || String(err);
+            await sleep(1200 * (attempt + 1));
           }
         }
-        await sleep(1000 * (round + 1));
       }
-      return null;
+
+      throw new Error(`Suara narator Gemini gagal dibuat — ${lastErrorMsg}`);
     }
 
     // ==========================================
     // 4. EKSEKUSI AI AGENT OTONOM
     // ==========================================
     function setActionButtonsEnabled(enabled) {
+      btnPlay.disabled = !enabled;
       btnDownload.disabled = !enabled;
       btnWebhook.disabled = !enabled;
       btnShare.disabled = !enabled;
@@ -1168,13 +1197,13 @@ Balas HANYA JSON murni tanpa markdown:
       btnGenerate.disabled = true;
       setActionButtonsEnabled(false);
       loaderOverlay.style.display = 'flex';
-      loaderText.textContent = '1/3 Merancang Hook, Isi & CTA...';
-      loaderSub.textContent = 'Menyiapkan naskah, visual figuratif, & caption';
+      loaderText.textContent = '1/3 Merancang HOOK → BUILD-UP → CLIMAX → CTA...';
+      loaderSub.textContent = 'Menyusun naskah 4 babak & visual figuratif';
 
       try {
         const plan = await callAutonomousDirector(apiKey, topic);
         detectedMood = plan.detectedMood || 'satire';
-        await buildHarmoniousBgm(detectedMood);
+        await buildHarmoniousBgmBuffer(detectedMood);
 
         socialMetadata = {
           title: plan.socialTitle || topic,
@@ -1184,14 +1213,15 @@ Balas HANYA JSON murni tanpa markdown:
         socialCaptionBox.value = `${socialMetadata.title}\n\n${socialMetadata.description}\n\n${socialMetadata.hashtags}`.trim();
         captionPanel.style.display = 'flex';
 
-        const rawScenes = plan.scenes;
+        const rawScenes = plan.scenes.slice(0, 4);
         const builtScenes = [];
-        const defaultTags = ['HOOK', 'FAKTA & REALITA', 'PLOT TWIST', 'KESIMPULAN & CTA'];
+        const defaultRoles = ['HOOK', 'BUILDUP', 'CLIMAX', 'PAYOFF_CTA'];
+        const defaultTags = ['HOOK', 'BUILD-UP', 'CLIMAX', 'PAYOFF & CTA'];
 
         for (let i = 0; i < rawScenes.length; i++) {
           const item = rawScenes[i];
-          loaderText.textContent = `2/3 Merender Ilustrasi Figuratif (${i + 1}/${rawScenes.length})...`;
-          loaderSub.textContent = `${plan.chosenPov || detectedMood.toUpperCase()} • ${item.title || ''}`;
+          loaderText.textContent = `2/3 Merender Visual Babak ${i + 1}/${rawScenes.length}...`;
+          loaderSub.textContent = `${defaultTags[i] || ''} • ${item.title || ''}`;
 
           const [bgImg, mainImg, propImg] = await Promise.all([
             svgToImage(item.bgSvg),
@@ -1199,9 +1229,8 @@ Balas HANYA JSON murni tanpa markdown:
             svgToImage(item.propSvg)
           ]);
 
-          const wordCount = Math.max(4, (item.subtitle || '').split(/\s+/).length);
           builtScenes.push({
-            beatRole: (item.beatRole || 'SCENE').toUpperCase(),
+            beatRole: (item.beatRole || defaultRoles[i] || 'SCENE').toUpperCase(),
             tag: (item.tag || defaultTags[i] || `BABAK ${i + 1}`).toUpperCase(),
             title: (item.title || '').toUpperCase(),
             subtitle: item.subtitle,
@@ -1213,24 +1242,20 @@ Balas HANYA JSON murni tanpa markdown:
             cameraMove: item.cameraMove || 'zoom_in',
             cutInMidScene: item.cutInMidScene !== false,
             layers: { bgImg, mainImg, propImg },
-            startRatio: 0,
-            endRatio: 1,
-            duration: Math.max(3800, wordCount * 490)
+            audioBuffer: null,
+            durationSec: 4.0
           });
         }
 
-        loaderText.textContent = '3/3 Menyiapkan Suara Narator & Sinkronisasi...';
-        loaderSub.textContent = 'Menyelaraskan durasi ucapan dengan perpindahan babak';
-        if (fullNarrationAudioUrl && fullNarrationAudioUrl.startsWith('blob:')) {
-          URL.revokeObjectURL(fullNarrationAudioUrl);
-        }
-        fullNarrationAudioUrl = await generateSinglePassExpressiveVoice(apiKey, builtScenes, detectedMood);
-        await prepareNarrationAudioElement(fullNarrationAudioUrl);
+        loaderText.textContent = '3/3 Merekam & Memotong Audio Per Babak (0 ms Delay)...';
+        loaderSub.textContent = 'Mengunci setiap babak ke klip AudioBuffer masing-masing';
 
-        const syncedBounds = await computeAudioDrivenSceneBoundaries(fullNarrationAudioUrl, builtScenes);
+        const sceneClips = await generatePerSceneAudioBuffers(apiKey, builtScenes, detectedMood);
+        let totalAudioSec = 0;
         builtScenes.forEach((sc, idx) => {
-          sc.startRatio = syncedBounds[idx].startRatio;
-          sc.endRatio = syncedBounds[idx].endRatio;
+          sc.audioBuffer = sceneClips[idx];
+          sc.durationSec = sceneClips[idx].duration;
+          totalAudioSec += sc.durationSec;
         });
 
         storyboard = builtScenes;
@@ -1238,22 +1263,17 @@ Balas HANYA JSON murni tanpa markdown:
         btnGenerate.disabled = false;
         setActionButtonsEnabled(true);
 
-        const voiceNote = hasValidNarrationVoice
-          ? 'Narator Gemini + BGM Harmonis siap'
-          : ('speechSynthesis' in window ? 'Narator cadangan ID + BGM siap' : 'BGM harmonis siap');
-        statusText.textContent = `✅ Siap! ${plan.chosenPov || detectedMood} • ${voiceNote}`;
-
+        setStatus(`✅ Siap (${totalAudioSec.toFixed(1)} dtk)! 4 klip audio terpisah terkunci ke visual & MP4.`);
         await startPlayback('preview');
       } catch (err) {
         loaderOverlay.style.display = 'none';
         btnGenerate.disabled = false;
-        statusText.textContent = `❌ Gagal: ${err.message}`;
-        alert(`Terjadi kesalahan: ${err.message}`);
+        setStatus(`❌ ${err.message}`, true);
       }
     }
 
     // ==========================================
-    // 5. ADAPTIVE SUBTITLE ENGINE (SAFE ZONE & SPASI LEGA)
+    // 5. ADAPTIVE SUBTITLE ENGINE (TERKUNCI KE KLIP BABAK)
     // ==========================================
     function drawAdaptiveSubtitle(scene, progress, mood) {
       ctx.save();
@@ -1511,7 +1531,7 @@ Balas HANYA JSON murni tanpa markdown:
 
       drawAtmosphereParticles(scene.particleType, timestamp);
 
-      const entrance = Math.min(elapsedMs / 360, 1);
+      const entrance = Math.min(elapsedMs / 320, 1);
       const popScale = entrance < 1 ? Math.sin(entrance * (Math.PI / 1.6)) * 1.07 : 1.0;
       const floatY = Math.sin(timestamp * 0.0045) * 12;
       const mainScaleFactor = scene.cameraAngle === 'wide' ? 0.82 : (scene.cameraAngle === 'closeup' ? 1.15 : 1.0);
@@ -1525,7 +1545,7 @@ Balas HANYA JSON murni tanpa markdown:
       }
       ctx.restore();
 
-      const propEntrance = Math.max(0, Math.min((elapsedMs - 180) / 360, 1));
+      const propEntrance = Math.max(0, Math.min((elapsedMs - 140) / 320, 1));
       const orbitX = Math.cos(timestamp * 0.0032) * 42;
       const orbitY = Math.sin(timestamp * 0.0042) * 28;
       const propPulse = 1 + Math.sin(timestamp * 0.007) * 0.045;
@@ -1569,9 +1589,9 @@ Balas HANYA JSON murni tanpa markdown:
     }
 
     // ==========================================
-    // 7. INJEKSI DURASI HEADER WEBM + EKSPOR VIDEO
+    // 7. PER-SCENE GAPLESS SEQUENCER & EKSPOR MP4 UTUH
     // ==========================================
-    async function fixWebmDuration(blob, durationMs) {
+    async function fixWebmDurationFallback(blob, durationMs) {
       if (!blob || !(blob.type || '').includes('webm') || !durationMs || durationMs <= 0) {
         return blob;
       }
@@ -1579,94 +1599,127 @@ Balas HANYA JSON murni tanpa markdown:
         const buf = await blob.arrayBuffer();
         const bytes = new Uint8Array(buf);
         const searchLimit = Math.min(bytes.length - 12, 8192);
-        // Cari elemen EBML Duration ID (0x44 0x89) di header awal WebM
         for (let i = 0; i < searchLimit; i++) {
           if (bytes[i] === 0x44 && bytes[i + 1] === 0x89) {
             const sizeByte = bytes[i + 2];
             if (sizeByte === 0x84) {
-              const view = new DataView(buf, i + 3, 4);
-              view.setFloat32(0, durationMs, false);
+              new DataView(buf, i + 3, 4).setFloat32(0, durationMs, false);
               return new Blob([buf], { type: blob.type });
             }
             if (sizeByte === 0x88) {
-              const view = new DataView(buf, i + 3, 8);
-              view.setFloat64(0, durationMs, false);
+              new DataView(buf, i + 3, 8).setFloat64(0, durationMs, false);
               return new Blob([buf], { type: blob.type });
             }
           }
         }
-      } catch {
-        // Kembalikan blob asli jika struktur EBML berbeda
-      }
+      } catch {}
       return blob;
     }
 
     let isPlaying = false;
-    let playbackStartTime = 0;
-    let fallbackTotalMs = 16000;
-    let lastSceneIdx = -1;
+    let playbackToken = 0;
+    let currentSceneIdx = 0;
+    let currentSceneStartAudioTime = 0;
+    let currentSceneDurationSec = 4.0;
     let animFrameId = null;
-    let voiceEndedAt = 0;
     let mediaRecorder = null;
     let recordedChunks = [];
     let currentExportMode = 'preview';
-    let activeRecMime = 'video/webm';
-    let activeRecExt = 'webm';
+    let activeRecMime = 'video/mp4';
+    let activeRecExt = 'mp4';
+    let recordStartWallMs = 0;
 
-    function speakSceneSequentially(idx, timestamp) {
-      if (!isPlaying || !useSpeechFallback || !('speechSynthesis' in window)) return;
-      if (idx >= storyboard.length) {
-        if (!voiceEndedAt) voiceEndedAt = timestamp;
-        return;
-      }
-      speechSceneIdx = idx;
-      speechBoundaryTime = timestamp;
-
-      const utter = new SpeechSynthesisUtterance(storyboard[idx].subtitle);
-      utter.lang = 'id-ID';
-      utter.volume = Math.max(0, Math.min(1, parseFloat(voiceVolSlider.value)));
-      utter.rate = detectedMood === 'facts' ? 1.05 : (detectedMood === 'calm' ? 0.94 : 1.0);
-      utter.onend = () => {
-        if (!isPlaying || !useSpeechFallback) return;
-        if (idx + 1 < storyboard.length) {
-          speakSceneSequentially(idx + 1, performance.now());
-        } else {
-          voiceEndedAt = performance.now();
-        }
-      };
-      utter.onerror = () => {
-        if (!isPlaying || !useSpeechFallback) return;
-        if (idx + 1 < storyboard.length) {
-          speakSceneSequentially(idx + 1, performance.now());
-        } else {
-          voiceEndedAt = performance.now();
-        }
-      };
-      window.speechSynthesis.speak(utter);
-    }
-
-    function getBestVideoFormat(hasAudioTracks) {
-      // Prioritaskan WebM agar header durasi bisa diinjeksi akurat di Galeri HP
-      const candidates = hasAudioTracks
-        ? [
-            { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
-            { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
-            { mime: 'video/webm', ext: 'webm' },
-            { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
-            { mime: 'video/mp4', ext: 'mp4' }
-          ]
-        : [
-            { mime: 'video/webm;codecs=vp9', ext: 'webm' },
-            { mime: 'video/webm', ext: 'webm' },
-            { mime: 'video/mp4', ext: 'mp4' }
-          ];
+    function getBestMp4Format() {
+      const candidates = [
+        { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
+        { mime: 'video/mp4;codecs=h264,aac', ext: 'mp4' },
+        { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
+        { mime: 'video/mp4', ext: 'mp4' },
+        { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+        { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
+        { mime: 'video/webm', ext: 'webm' }
+      ];
 
       for (const c of candidates) {
         if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(c.mime)) {
           return c;
         }
       }
-      return { mime: 'video/webm', ext: 'webm' };
+      return { mime: 'video/mp4', ext: 'mp4' };
+    }
+
+    function stopActiveVoiceSource() {
+      if (activeVoiceSource) {
+        activeVoiceSource.onended = null;
+        try { activeVoiceSource.stop(); } catch {}
+        try { activeVoiceSource.disconnect(); } catch {}
+        activeVoiceSource = null;
+      }
+    }
+
+    // Putar babak ke-idx dan langsung rantai ke babak berikutnya tepat saat onended (0 ms delay)
+    function playSceneClipChain(idx, token) {
+      if (!isPlaying || token !== playbackToken) return;
+      if (idx >= storyboard.length) {
+        setTimeout(() => {
+          if (isPlaying && token === playbackToken) stopPlayback(true);
+        }, 450);
+        return;
+      }
+
+      const scene = storyboard[idx];
+      if (!scene.audioBuffer) {
+        setStatus('❌ Klip audio babak tidak tersedia. Tekan ✨ Buat Video Otomatis lagi.', true);
+        stopPlayback(false);
+        return;
+      }
+
+      stopActiveVoiceSource();
+      currentSceneIdx = idx;
+      currentSceneDurationSec = scene.audioBuffer.duration;
+      currentSceneStartAudioTime = audioCtx.currentTime;
+
+      playSceneSfx(idx === 0 ? 'hook' : 'transition', currentSceneStartAudioTime);
+
+      const isRec = currentExportMode !== 'preview';
+      setStatus(
+        isRec
+          ? `🔴 Merekam .${activeRecExt.toUpperCase()} Babak ${idx + 1}/${storyboard.length} (${scene.tag})...`
+          : `▶ Babak ${idx + 1}/${storyboard.length} (${scene.tag}): ${scene.title}`
+      );
+
+      const src = audioCtx.createBufferSource();
+      src.buffer = scene.audioBuffer;
+      src.connect(voiceGainNode);
+      activeVoiceSource = src;
+
+      src.onended = () => {
+        if (!isPlaying || token !== playbackToken) return;
+        playSceneClipChain(idx + 1, token);
+      };
+
+      src.start(currentSceneStartAudioTime);
+    }
+
+    function renderLoop(timestamp) {
+      if (!isPlaying) return;
+
+      updateDynamicBgmDucking();
+
+      const scene = storyboard[currentSceneIdx] || storyboard[0];
+      const elapsedSec = Math.max(0, audioCtx.currentTime - currentSceneStartAudioTime);
+      const sceneProgress = Math.min(1, elapsedSec / Math.max(0.05, currentSceneDurationSec));
+      const sceneElapsedMs = elapsedSec * 1000;
+
+      drawSingleSceneToCanvas(scene, sceneProgress, sceneElapsedMs, timestamp);
+
+      if (currentSceneIdx > 0 && sceneElapsedMs < 150) {
+        const t = 1 - sceneElapsedMs / 150;
+        ctx.fillStyle = `rgba(255, 255, 255, ${t * 0.16})`;
+        ctx.fillRect(0, 0, 720, 1280);
+      }
+
+      animFrameId = requestAnimationFrame(renderLoop);
     }
 
     async function sendVideoToWebhook(blob, filename) {
@@ -1676,7 +1729,7 @@ Balas HANYA JSON murni tanpa markdown:
         return;
       }
 
-      statusText.textContent = '🚀 Mengirim video & caption ke Webhook...';
+      setStatus('🚀 Mengirim video & caption ke Webhook...');
       btnWebhook.disabled = true;
 
       try {
@@ -1689,16 +1742,11 @@ Balas HANYA JSON murni tanpa markdown:
         formData.append('mood', detectedMood);
         formData.append('format', activeRecExt);
 
-        const res = await fetch(url, {
-          method: 'POST',
-          body: formData
-        });
-
+        const res = await fetch(url, { method: 'POST', body: formData });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        statusText.textContent = '✅ Terkirim ke Webhook! Skenario Make.com/n8n akan mem-posting ke medsos.';
+        setStatus('✅ Terkirim ke Webhook! Skenario Make.com/n8n siap mem-posting.');
       } catch (err) {
-        statusText.textContent = `❌ Gagal kirim Webhook: ${err.message}`;
-        alert(`Gagal mengirim ke Webhook: ${err.message}\nPastikan URL Webhook aktif dan mengizinkan CORS.`);
+        setStatus(`❌ Gagal kirim Webhook: ${err.message}`, true);
       } finally {
         btnWebhook.disabled = false;
       }
@@ -1714,124 +1762,47 @@ Balas HANYA JSON murni tanpa markdown:
             title: socialMetadata.title,
             text: socialCaptionBox.value
           });
-          statusText.textContent = '✅ Video dibagikan & caption otomatis tersalin ke clipboard!';
+          setStatus('✅ Video dibagikan & caption otomatis tersalin!');
         } else {
-          alert('Browser HP ini belum mendukung Share file langsung. Gunakan tombol ⬇ Download atau 🚀 Kirim Webhook.');
+          alert('Browser HP ini belum mendukung Share file langsung. Gunakan tombol ⬇ Download MP4.');
         }
       } catch {
-        statusText.textContent = 'Berbagi dibatalkan.';
+        setStatus('Berbagi dibatalkan.');
       }
-    }
-
-    function renderLoop(timestamp) {
-      if (!isPlaying) return;
-
-      let globalProgress = 0;
-      let effectiveTotalMs = fallbackTotalMs;
-      const voiceActive = Boolean(
-        (hasValidNarrationVoice && narrationAudioEl && !narrationAudioEl.paused && !narrationAudioEl.ended) ||
-        (useSpeechFallback && 'speechSynthesis' in window && window.speechSynthesis.speaking)
-      );
-      applyBgmDucking(voiceActive);
-
-      if (hasValidNarrationVoice && narrationAudioEl) {
-        if (narrationAudioEl.duration && Number.isFinite(narrationAudioEl.duration) && narrationAudioEl.duration > 0) {
-          effectiveTotalMs = narrationAudioEl.duration * 1000;
-          globalProgress = Math.min(narrationAudioEl.currentTime / narrationAudioEl.duration, 1);
-        }
-
-        if (narrationAudioEl.ended) {
-          globalProgress = 1;
-          if (!voiceEndedAt) voiceEndedAt = timestamp;
-          if (timestamp - voiceEndedAt >= 750) {
-            stopPlayback(true);
-            return;
-          }
-        }
-      } else if (useSpeechFallback && storyboard.length > 0) {
-        const bounds = computeFallbackSceneBoundaries(storyboard);
-        const curIdx = Math.min(speechSceneIdx, storyboard.length - 1);
-        const b = bounds[curIdx] || { startRatio: 0, endRatio: 1 };
-        const estSceneMs = Math.max(2400, (storyboard[curIdx].subtitle || '').split(/\s+/).length * 360);
-        const innerProg = Math.min(1, Math.max(0, (timestamp - speechBoundaryTime) / estSceneMs));
-        globalProgress = b.startRatio + innerProg * (b.endRatio - b.startRatio);
-        effectiveTotalMs = estSceneMs / Math.max(0.1, b.endRatio - b.startRatio);
-
-        if (voiceEndedAt && timestamp - voiceEndedAt >= 750) {
-          stopPlayback(true);
-          return;
-        }
-        if (timestamp - playbackStartTime >= Math.max(fallbackTotalMs, 24000)) {
-          stopPlayback(true);
-          return;
-        }
-      } else {
-        const elapsed = timestamp - playbackStartTime;
-        globalProgress = Math.min(elapsed / fallbackTotalMs, 1);
-        if (globalProgress >= 1) {
-          stopPlayback(true);
-          return;
-        }
-      }
-
-      let idx = storyboard.findIndex(s => globalProgress >= s.startRatio && globalProgress < s.endRatio);
-      if (idx === -1) idx = storyboard.length - 1;
-
-      if (idx !== lastSceneIdx) {
-        lastSceneIdx = idx;
-        playSceneSfx(idx === 0 ? 'hook' : 'transition');
-        const isRec = currentExportMode !== 'preview';
-        statusText.textContent = isRec
-          ? `🔴 Merekam (${activeRecExt.toUpperCase()}) Babak ${idx + 1}/${storyboard.length}...`
-          : `Babak ${idx + 1}/${storyboard.length}: ${storyboard[idx].title}`;
-      }
-
-      const scene = storyboard[idx];
-      const sceneSpan = Math.max(0.01, scene.endRatio - scene.startRatio);
-      const sceneProgress = Math.min(Math.max((globalProgress - scene.startRatio) / sceneSpan, 0), 1);
-      const sceneElapsedMs = sceneProgress * (sceneSpan * effectiveTotalMs);
-
-      drawSingleSceneToCanvas(scene, sceneProgress, sceneElapsedMs, timestamp);
-
-      if (idx > 0 && sceneElapsedMs < 180) {
-        const t = 1 - sceneElapsedMs / 180;
-        ctx.fillStyle = `rgba(255, 255, 255, ${t * 0.16})`;
-        ctx.fillRect(0, 0, 720, 1280);
-      }
-
-      animFrameId = requestAnimationFrame(renderLoop);
     }
 
     async function startPlayback(mode = 'preview') {
+      if (!storyboard.length || !storyboard[0].audioBuffer) {
+        alert('Buat video terlebih dahulu dengan menekan ✨ Buat Video Otomatis!');
+        return;
+      }
       if (mode === 'webhook' && !webhookUrlInput.value.trim()) {
         alert('Isi URL Webhook terlebih dahulu di panel pengaturan bawah!');
         return;
       }
 
       await ensureAudioGraphReady();
-      if (!bgmAudioEl) await buildHarmoniousBgm(detectedMood);
-      if (fullNarrationAudioUrl) {
-        await prepareNarrationAudioElement(fullNarrationAudioUrl);
-      }
+      if (!bgmLoopBuffer) await buildHarmoniousBgmBuffer(detectedMood);
 
       stopPlayback(false);
       await ensureAudioGraphReady();
 
+      const audioTracks = masterDest.stream.getAudioTracks();
+      if (mode !== 'preview' && audioTracks.length === 0) {
+        setStatus('❌ Trek audio tidak terdeteksi oleh browser. Coba muat ulang halaman.', true);
+        return;
+      }
+
+      playbackToken += 1;
+      const myToken = playbackToken;
       isPlaying = true;
       currentExportMode = mode;
-      lastSceneIdx = -1;
-      voiceEndedAt = 0;
-      speechSceneIdx = 0;
-      playbackStartTime = performance.now();
-      speechBoundaryTime = playbackStartTime;
-      fallbackTotalMs = storyboard.reduce((sum, s) => sum + s.duration, 0);
-      useSpeechFallback = !hasValidNarrationVoice && ('speechSynthesis' in window) && storyboard.length > 0;
+      recordStartWallMs = performance.now();
 
       if (mode !== 'preview') {
         recordedChunks = [];
         const canvasStream = canvas.captureStream(30);
-        const audioTracks = masterDest && masterDest.stream ? masterDest.stream.getAudioTracks() : [];
-        const fmt = getBestVideoFormat(audioTracks.length > 0);
+        const fmt = getBestMp4Format();
         activeRecMime = fmt.mime;
         activeRecExt = fmt.ext;
 
@@ -1841,66 +1812,62 @@ Balas HANYA JSON murni tanpa markdown:
         ]);
 
         try {
-          mediaRecorder = new MediaRecorder(combinedStream, { mimeType: activeRecMime });
+          mediaRecorder = new MediaRecorder(combinedStream, {
+            mimeType: activeRecMime,
+            videoBitsPerSecond: 4500000,
+            audioBitsPerSecond: 128000
+          });
         } catch {
-          activeRecMime = 'video/webm';
-          activeRecExt = 'webm';
           mediaRecorder = new MediaRecorder(combinedStream);
+          activeRecMime = mediaRecorder.mimeType || 'video/mp4';
+          activeRecExt = activeRecMime.includes('webm') ? 'webm' : 'mp4';
         }
 
         mediaRecorder.ondataavailable = (e) => {
           if (e.data && e.data.size > 0) recordedChunks.push(e.data);
         };
+
         mediaRecorder.onstop = async () => {
-          const recordedDurationMs = Math.max(1000, performance.now() - playbackStartTime);
+          const totalDurationMs = Math.max(1000, performance.now() - recordStartWallMs);
           const rawBlob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || activeRecMime });
-          const blob = await fixWebmDuration(rawBlob, recordedDurationMs);
-          const ext = (blob.type || '').includes('mp4') ? 'mp4' : activeRecExt;
-          const filename = `ai-agent-${detectedMood}-${Date.now()}.${ext}`;
+          const finalBlob = await fixWebmDurationFallback(rawBlob, totalDurationMs);
+          const outExt = (finalBlob.type || '').includes('webm') ? 'webm' : 'mp4';
+          const filename = `ai-agent-${detectedMood}-${Date.now()}.${outExt}`;
 
           if (mode === 'download') {
-            const url = URL.createObjectURL(blob);
+            const url = URL.createObjectURL(finalBlob);
             const a = document.createElement('a');
             a.href = url;
             a.download = filename;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            statusText.textContent = `✅ Video (.${ext}) berdurasi ${Math.round(recordedDurationMs / 1000)} dtk berhasil diunduh!`;
+            setStatus(`✅ Video .${outExt.toUpperCase()} (${Math.round(totalDurationMs / 1000)} dtk) dengan suara narator + BGM berhasil diunduh!`);
           } else if (mode === 'webhook') {
-            await sendVideoToWebhook(blob, filename);
+            await sendVideoToWebhook(finalBlob, filename);
           } else if (mode === 'share') {
-            await shareVideoNative(blob, filename);
+            await shareVideoNative(finalBlob, filename);
           }
         };
-        mediaRecorder.start(250);
+
+        mediaRecorder.start(200);
       }
 
-      if (bgmAudioEl) {
-        bgmAudioEl.currentTime = 0;
-        await bgmAudioEl.play().catch(() => {});
-      }
-
-      if (hasValidNarrationVoice && narrationAudioEl) {
-        narrationAudioEl.currentTime = 0;
-        await narrationAudioEl.play().catch(() => {});
-      } else if (useSpeechFallback) {
-        window.speechSynthesis.cancel();
-        speakSceneSequentially(0, playbackStartTime);
-      }
-
+      startBgmLoop();
+      playSceneClipChain(0, myToken);
       animFrameId = requestAnimationFrame(renderLoop);
     }
 
     function stopPlayback(completed = false) {
       isPlaying = false;
-      useSpeechFallback = false;
+      playbackToken += 1;
       cancelAnimationFrame(animFrameId);
-      applyBgmDucking(false);
+      stopActiveVoiceSource();
+      stopBgmLoop();
 
-      if (bgmAudioEl) bgmAudioEl.pause();
-      if (narrationAudioEl) narrationAudioEl.pause();
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (bgmGainNode && audioCtx) {
+        bgmGainNode.gain.setTargetAtTime(parseFloat(bgmVolSlider.value), audioCtx.currentTime, 0.05);
+      }
 
       if (currentExportMode !== 'preview' && mediaRecorder && mediaRecorder.state !== 'inactive') {
         const prevMode = currentExportMode;
@@ -1910,15 +1877,19 @@ Balas HANYA JSON murni tanpa markdown:
         } else {
           mediaRecorder.onstop = null;
           mediaRecorder.stop();
-          statusText.textContent = `Perekaman (${prevMode}) dibatalkan.`;
+          setStatus(`Perekaman (${prevMode}) dibatalkan.`);
         }
         return;
       }
 
       currentExportMode = 'preview';
-      statusText.textContent = completed
-        ? 'Selesai! Pilih ⬇ Download, 🚀 Kirim Webhook, atau 📤 Share.'
-        : 'Pemutaran dihentikan.';
+      if (storyboard[0] && storyboard[0].audioBuffer) {
+        setStatus(
+          completed
+            ? '✅ Selesai! Pilih ⬇ Download MP4, 🚀 Kirim Webhook, atau 📤 Share.'
+            : 'Pemutaran dihentikan.'
+        );
+      }
     }
 
     drawSingleSceneToCanvas(storyboard[0], 0.35, 1000, 1000);
