@@ -1,4 +1,5 @@
-const CACHE_NAME = 'ai-agent-studio-v4.5';
+
+const CACHE_NAME = 'ai-agent-studio-v4.6';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', (event) => {
