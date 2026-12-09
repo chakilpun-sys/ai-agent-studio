@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#07090e" />
   <link rel="manifest" href="./manifest.json" />
-  <title>AI Agent Studio v4.4 — Autonomous PWA</title>
+  <title>AI Agent Studio v4.5 — Autonomous PWA</title>
   <style>
     * {
       box-sizing: border-box;
@@ -339,19 +339,18 @@
               <input type="range" id="voiceVolSlider" min="0" max="1" step="0.05" value="1" />
             </div>
             <div class="slider-row">
-              <div class="slider-header"><span>🎵 Volume BGM & SFX</span><span id="bgmVolVal">40%</span></div>
-              <input type="range" id="bgmVolSlider" min="0" max="1" step="0.05" value="0.4" />
+              <div class="slider-header"><span>🎵 Volume BGM & SFX</span><span id="bgmVolVal">35%</span></div>
+              <input type="range" id="bgmVolSlider" min="0" max="1" step="0.05" value="0.35" />
             </div>
           </div>
         </div>
       </details>
     </div>
 
-    <div class="version-footer">AI Agent Studio v4.4 • PWA Auto-Update Build</div>
+    <div class="version-footer">AI Agent Studio v4.5 • PWA Auto-Update Build</div>
   </div>
 
   <script>
-    // Registrasi Service Worker PWA
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -489,7 +488,7 @@ Balas HANYA JSON murni:
               return parsed.ideas.slice(0, 4).map((x) => String(x).trim()).filter(Boolean);
             }
           } catch {
-            // Coba model berikutnya
+            // Lanjut ke model berikutnya
           }
         }
         await sleep(700 * (attempt + 1));
@@ -548,7 +547,7 @@ Balas HANYA JSON murni:
     });
 
     // ==========================================
-    // 1. MESIN AUDIO WAV + MIXER + WAVEFORM ANALYZER
+    // 1. MESIN AUDIO MODERN (ANTI-80AN + DUCKING + REKAM UTUH)
     // ==========================================
     let audioCtx = null;
     let masterDest = null;
@@ -560,6 +559,7 @@ Balas HANYA JSON murni:
     let sfxPopUrl = null;
     let sfxWhipUrl = null;
     let detectedMood = 'satire';
+    let hasValidNarrationVoice = false;
     let socialMetadata = { title: '', description: '', hashtags: '' };
 
     async function ensureAudioGraphReady() {
@@ -583,6 +583,15 @@ Balas HANYA JSON murni:
       }
     }
 
+    function applyBgmDucking(isDucking) {
+      if (!bgmGainNode || !audioCtx) return;
+      const baseVol = parseFloat(bgmVolSlider.value);
+      const targetVol = isDucking ? baseVol * 0.42 : baseVol;
+      const now = audioCtx.currentTime;
+      bgmGainNode.gain.cancelScheduledValues(now);
+      bgmGainNode.gain.setTargetAtTime(targetVol, now, 0.08);
+    }
+
     voiceVolSlider.addEventListener('input', () => {
       document.getElementById('voiceVolVal').textContent = `${Math.round(voiceVolSlider.value * 100)}%`;
       if (voiceGainNode) voiceGainNode.gain.value = parseFloat(voiceVolSlider.value);
@@ -590,10 +599,10 @@ Balas HANYA JSON murni:
 
     bgmVolSlider.addEventListener('input', () => {
       document.getElementById('bgmVolVal').textContent = `${Math.round(bgmVolSlider.value * 100)}%`;
-      if (bgmGainNode) bgmGainNode.gain.value = parseFloat(bgmVolSlider.value);
+      applyBgmDucking(Boolean(narrationAudioEl && !narrationAudioEl.paused && !narrationAudioEl.ended));
     });
 
-    function renderSamplesToWavUrl(samples, sampleRate = 22050) {
+    function renderSamplesToWavUrl(samples, sampleRate = 24000) {
       const len = samples.length * 2;
       const buffer = new ArrayBuffer(44 + len);
       const view = new DataView(buffer);
@@ -622,53 +631,103 @@ Balas HANYA JSON murni:
       return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
     }
 
-    async function buildProceduralSfxAndBgm(mood) {
+    // BGM Modern Bertekstur Lembut (Bukan Chip 80-an Kaku)
+    async function buildModernBgmAndSfx(mood) {
       await ensureAudioGraphReady();
-      const sr = 22050;
+      const sr = 24000;
 
-      const popSamples = new Float32Array(Math.floor(sr * 0.16));
+      // SFX transisi lembut & tidak melengking
+      const popSamples = new Float32Array(Math.floor(sr * 0.14));
       for (let i = 0; i < popSamples.length; i++) {
         const t = i / sr;
-        const freq = 360 + t * 2700;
-        popSamples[i] = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 24) * 0.5;
+        const env = Math.sin((t / 0.14) * Math.PI) * Math.exp(-t * 14);
+        const freq = 240 + (1 - Math.exp(-t * 25)) * 220;
+        popSamples[i] = Math.sin(2 * Math.PI * freq * t) * env * 0.24;
       }
       if (sfxPopUrl) URL.revokeObjectURL(sfxPopUrl);
       sfxPopUrl = renderSamplesToWavUrl(popSamples, sr);
 
-      const whipSamples = new Float32Array(Math.floor(sr * 0.25));
+      const whipSamples = new Float32Array(Math.floor(sr * 0.22));
+      let lp = 0;
       for (let i = 0; i < whipSamples.length; i++) {
         const t = i / sr;
-        const env = Math.sin((t / 0.25) * Math.PI);
-        const sweep = 190 + Math.sin((t / 0.25) * Math.PI) * 310;
-        const noise = (Math.random() * 2 - 1) * 0.22;
-        whipSamples[i] = (Math.sin(2 * Math.PI * sweep * t) * 0.42 + noise) * env * 0.45;
+        const env = Math.sin((t / 0.22) * Math.PI);
+        const white = (Math.random() * 2 - 1);
+        lp = lp * 0.86 + white * 0.14;
+        const sub = Math.sin(2 * Math.PI * (120 + Math.sin((t / 0.22) * Math.PI) * 90) * t) * 0.35;
+        whipSamples[i] = (lp * 0.55 + sub) * env * 0.26;
       }
       if (sfxWhipUrl) URL.revokeObjectURL(sfxWhipUrl);
       sfxWhipUrl = renderSamplesToWavUrl(whipSamples, sr);
 
-      const loopSec = 4.8;
+      // BGM Modern: Pad akor halus + bass hangat (8 detik mulus)
+      const loopSec = 8.0;
       const bgmSamples = new Float32Array(Math.floor(sr * loopSec));
-      const scales = {
-        satire: [329.63, 392.00, 493.88, 392.00, 293.66, 349.23, 440.00, 349.23],
-        kids: [523.25, 659.25, 783.99, 1046.50, 880.00, 783.99, 659.25, 587.33],
-        mystery: [146.83, 155.56, 130.81, 146.83, 110.00, 116.54, 130.81, 146.83],
-        facts: [261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 293.66, 392.00],
-        calm: [392.00, 440.00, 523.25, 659.25, 587.33, 523.25, 440.00, 392.00]
+      const chordSets = {
+        satire: [
+          [146.83, 220.00, 261.63, 329.63], // Dm7 hangat
+          [110.00, 164.81, 220.00, 261.63], // Am7
+          [130.81, 196.00, 246.94, 329.63], // Cmaj7
+          [196.00, 246.94, 293.66, 392.00]  // G6
+        ],
+        kids: [
+          [261.63, 329.63, 392.00, 523.25], // C major ceria lembut
+          [220.00, 261.63, 329.63, 440.00], // Am
+          [174.61, 220.00, 261.63, 349.23], // F
+          [196.00, 246.94, 293.66, 392.00]  // G
+        ],
+        mystery: [
+          [110.00, 164.81, 207.65], // Am gelap halus
+          [103.83, 155.56, 196.00], // Ab
+          [98.00, 146.83, 196.00],  // G
+          [82.41, 123.47, 164.81]   // E rendah
+        ],
+        facts: [
+          [196.00, 293.66, 349.23, 440.00], // G9 modern
+          [164.81, 246.94, 293.66, 392.00], // Em7
+          [130.81, 196.00, 261.63, 329.63], // C
+          [146.83, 220.00, 293.66, 349.23]  // Dm
+        ],
+        calm: [
+          [174.61, 220.00, 261.63, 329.63], // Fmaj7 tenang
+          [130.81, 196.00, 246.94, 329.63], // Cmaj7
+          [110.00, 164.81, 220.00, 261.63], // Am7
+          [146.83, 220.00, 261.63, 329.63]  // Dm7
+        ]
       };
-      const notes = scales[mood] || scales.satire;
-      const noteLen = bgmSamples.length / notes.length;
+
+      const chords = chordSets[mood] || chordSets.satire;
+      const chordLen = bgmSamples.length / chords.length;
+      let padLp = 0;
 
       for (let i = 0; i < bgmSamples.length; i++) {
-        const noteIdx = Math.floor(i / noteLen);
-        const localT = (i % noteLen) / sr;
-        const freq = notes[noteIdx];
-        const env = Math.exp(-localT * (mood === 'mystery' ? 1.7 : (mood === 'satire' ? 5.2 : 4.0)));
-        const wave = mood === 'mystery'
-          ? Math.sin(2 * Math.PI * freq * localT) + 0.35 * Math.sin(2 * Math.PI * (freq * 0.5) * localT)
-          : (mood === 'satire'
-            ? Math.sin(2 * Math.PI * freq * localT) + 0.28 * Math.sin(2 * Math.PI * (freq * 1.5) * localT)
-            : Math.sin(2 * Math.PI * freq * localT) + 0.18 * Math.sin(2 * Math.PI * (freq * 2) * localT));
-        bgmSamples[i] = wave * env * 0.22;
+        const t = i / sr;
+        const cIdx = Math.floor(i / chordLen);
+        const localT = (i % chordLen) / sr;
+        const chordDur = chordLen / sr;
+        const chord = chords[cIdx];
+
+        const fadeIn = Math.min(1, localT / 0.35);
+        const fadeOut = Math.min(1, (chordDur - localT) / 0.35);
+        const padEnv = fadeIn * fadeOut;
+
+        let chordWave = 0;
+        chord.forEach((freq, idx) => {
+          const weight = idx === 0 ? 0.45 : 0.22;
+          const harm2 = Math.sin(2 * Math.PI * freq * 2 * t) * 0.12;
+          chordWave += (Math.sin(2 * Math.PI * freq * t) + harm2) * weight;
+        });
+
+        // Soft low-pass filter agar pad terdengar bulat, bukan tajam
+        const cutoffAlpha = mood === 'mystery' ? 0.045 : 0.085;
+        padLp = padLp + cutoffAlpha * (chordWave - padLp);
+
+        // Pulse lembut ketukan lambat (bukan arpeggio cepat 80-an)
+        const pulsePhase = (localT * 1.0) % 1;
+        const pulseEnv = Math.exp(-pulsePhase * 5.5) * 0.14;
+        const pulseTone = Math.sin(2 * Math.PI * chord[0] * t) * pulseEnv;
+
+        bgmSamples[i] = (padLp * padEnv * 0.55 + pulseTone) * 0.32;
       }
 
       if (bgmAudioEl) {
@@ -685,7 +744,7 @@ Balas HANYA JSON murni:
     async function prepareNarrationAudioElement(url) {
       await ensureAudioGraphReady();
       if (!url) {
-        narrationAudioEl = null;
+        hasValidNarrationVoice = false;
         return null;
       }
       if (!narrationAudioEl) {
@@ -694,10 +753,35 @@ Balas HANYA JSON murni:
         narrationMediaSource = audioCtx.createMediaElementSource(narrationAudioEl);
         narrationMediaSource.connect(voiceGainNode);
       }
-      if (narrationAudioEl.src !== url) {
-        narrationAudioEl.src = url;
-      }
+      narrationAudioEl.src = url;
       narrationAudioEl.currentTime = 0;
+
+      await new Promise((resolve) => {
+        if (narrationAudioEl.readyState >= 2 && Number.isFinite(narrationAudioEl.duration) && narrationAudioEl.duration > 0) {
+          resolve();
+          return;
+        }
+        const onReady = () => {
+          cleanup();
+          resolve();
+        };
+        const onErr = () => {
+          cleanup();
+          resolve();
+        };
+        const cleanup = () => {
+          narrationAudioEl.removeEventListener('canplaythrough', onReady);
+          narrationAudioEl.removeEventListener('loadedmetadata', onReady);
+          narrationAudioEl.removeEventListener('error', onErr);
+        };
+        narrationAudioEl.addEventListener('canplaythrough', onReady, { once: true });
+        narrationAudioEl.addEventListener('loadedmetadata', onReady, { once: true });
+        narrationAudioEl.addEventListener('error', onErr, { once: true });
+        narrationAudioEl.load();
+        setTimeout(onReady, 2200);
+      });
+
+      hasValidNarrationVoice = Boolean(narrationAudioEl.duration && Number.isFinite(narrationAudioEl.duration) && narrationAudioEl.duration > 0.5);
       return narrationAudioEl;
     }
 
@@ -752,7 +836,7 @@ Balas HANYA JSON murni:
         for (let i = 0; i < scenes.length - 1; i++) {
           const targetRatio = fallbackRatios[i].endRatio;
           const targetWin = Math.floor(targetRatio * numWins);
-          const searchRadius = Math.floor(1.2 / 0.05);
+          const searchRadius = Math.floor(1.1 / 0.05);
           const minWin = Math.max(splitPoints[i] + 10, targetWin - searchRadius);
           const maxWin = Math.min(numWins - 10, targetWin + searchRadius);
 
@@ -801,7 +885,7 @@ Balas HANYA JSON murni:
     ];
 
     // ==========================================
-    // 3. OTAK AI AGENT OTONOM (ANTI HIGH DEMAND)
+    // 3. OTAK AI AGENT OTONOM + SUARA GEMINI
     // ==========================================
     function svgToImage(svgCode) {
       return new Promise((resolve) => {
@@ -923,6 +1007,11 @@ Balas HANYA JSON murni tanpa markdown:
       throw lastErr || new Error('Server sedang sibuk (high demand). Silakan coba lagi sebentar.');
     }
 
+    function parseSampleRateFromMime(mimeType = '') {
+      const match = mimeType.match(/rate=(\d+)/i);
+      return match ? parseInt(match[1], 10) : 24000;
+    }
+
     function pcmBase64ToWavUrl(base64, sampleRate = 24000) {
       const binary = atob(base64);
       const pcmLen = binary.length;
@@ -933,7 +1022,7 @@ Balas HANYA JSON murni tanpa markdown:
       };
       writeStr(0, 'RIFF');
       view.setUint32(4, 36 + pcmLen, true);
-      view.setUint8(8, 87); view.setUint8(9, 65); view.setUint8(10, 86); view.setUint8(11, 69);
+      writeStr(8, 'WAVE');
       writeStr(12, 'fmt ');
       view.setUint32(16, 16, true);
       view.setUint16(20, 1, true);
@@ -948,6 +1037,14 @@ Balas HANYA JSON murni tanpa markdown:
       const bytes = new Uint8Array(buffer, 44);
       for (let i = 0; i < pcmLen; i++) bytes[i] = binary.charCodeAt(i);
       return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+    }
+
+    function base64ToBlobUrl(base64, mimeType = 'audio/wav') {
+      const binary = atob(base64);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+      return URL.createObjectURL(new Blob([bytes], { type: mimeType }));
     }
 
     async function generateSinglePassExpressiveVoice(apiKey, scenes, mood) {
@@ -998,17 +1095,18 @@ Balas HANYA JSON murni tanpa markdown:
             if (!res.ok) continue;
             const data = await res.json();
             const parts = data.candidates?.[0]?.content?.parts || [];
-            const audioPart = parts.find(p => p.inlineData && p.inlineData.data);
+            const audioPart = parts.find(p => p.inlineData && typeof p.inlineData.data === 'string' && p.inlineData.data.length > 100);
             if (audioPart) {
-              const mime = audioPart.inlineData.mimeType || 'audio/wav';
+              const mime = audioPart.inlineData.mimeType || 'audio/pcm';
               const base64 = audioPart.inlineData.data;
-              if (mime.includes('pcm') || mime.includes('L16')) {
-                return pcmBase64ToWavUrl(base64, 24000);
+              if (mime.toLowerCase().includes('pcm') || mime.toLowerCase().includes('l16') || mime.toLowerCase().includes('raw')) {
+                const sr = parseSampleRateFromMime(mime);
+                return pcmBase64ToWavUrl(base64, sr);
               }
-              return `data:${mime};base64,${base64}`;
+              return base64ToBlobUrl(base64, mime);
             }
           } catch {
-            // Lanjut fallback
+            // Lanjut ke fallback berikutnya
           }
         }
         await sleep(1000 * (round + 1));
@@ -1050,7 +1148,7 @@ Balas HANYA JSON murni tanpa markdown:
       try {
         const plan = await callAutonomousDirector(apiKey, topic);
         detectedMood = plan.detectedMood || 'satire';
-        await buildProceduralSfxAndBgm(detectedMood);
+        await buildModernBgmAndSfx(detectedMood);
 
         socialMetadata = {
           title: plan.socialTitle || topic,
@@ -1090,11 +1188,11 @@ Balas HANYA JSON murni tanpa markdown:
             layers: { bgImg, mainImg, propImg },
             startRatio: 0,
             endRatio: 1,
-            duration: Math.max(3400, wordCount * 450)
+            duration: Math.max(3600, wordCount * 470)
           });
         }
 
-        loaderText.textContent = '3/3 Merekam Suara & Mengunci Sinkronisasi...';
+        loaderText.textContent = '3/3 Menyiapkan Suara Narator & Sinkronisasi...';
         loaderSub.textContent = 'Memindai gelombang suara agar visual & narasi 100% pas';
         if (fullNarrationAudioUrl && fullNarrationAudioUrl.startsWith('blob:')) {
           URL.revokeObjectURL(fullNarrationAudioUrl);
@@ -1112,7 +1210,9 @@ Balas HANYA JSON murni tanpa markdown:
         loaderOverlay.style.display = 'none';
         btnGenerate.disabled = false;
         setActionButtonsEnabled(true);
-        statusText.textContent = `✅ Siap! POV: ${plan.chosenPov || detectedMood} (${storyboard.length} babak)`;
+
+        const voiceNote = hasValidNarrationVoice ? 'Suara narator aktif' : 'Catatan: suara narator kosong, pakai BGM saja';
+        statusText.textContent = `✅ Siap! ${plan.chosenPov || detectedMood} • ${voiceNote}`;
 
         await startPlayback('preview');
       } catch (err) {
@@ -1537,14 +1637,13 @@ Balas HANYA JSON murni tanpa markdown:
 
       let globalProgress = 0;
       let effectiveTotalMs = fallbackTotalMs;
-      const hasVoice = Boolean(narrationAudioEl && fullNarrationAudioUrl);
+      const voiceActive = Boolean(hasValidNarrationVoice && narrationAudioEl && !narrationAudioEl.paused && !narrationAudioEl.ended);
+      applyBgmDucking(voiceActive);
 
-      if (hasVoice) {
-        if (narrationAudioEl.duration && isFinite(narrationAudioEl.duration) && narrationAudioEl.duration > 0) {
+      if (hasValidNarrationVoice && narrationAudioEl) {
+        if (narrationAudioEl.duration && Number.isFinite(narrationAudioEl.duration) && narrationAudioEl.duration > 0) {
           effectiveTotalMs = narrationAudioEl.duration * 1000;
           globalProgress = Math.min(narrationAudioEl.currentTime / narrationAudioEl.duration, 1);
-        } else {
-          globalProgress = 0;
         }
 
         if (narrationAudioEl.ended) {
@@ -1599,7 +1698,7 @@ Balas HANYA JSON murni tanpa markdown:
       }
 
       await ensureAudioGraphReady();
-      if (!bgmAudioEl) await buildProceduralSfxAndBgm(detectedMood);
+      if (!bgmAudioEl) await buildModernBgmAndSfx(detectedMood);
       if (fullNarrationAudioUrl) {
         await prepareNarrationAudioElement(fullNarrationAudioUrl);
       }
@@ -1666,16 +1765,9 @@ Balas HANYA JSON murni tanpa markdown:
         await bgmAudioEl.play().catch(() => {});
       }
 
-      if (narrationAudioEl && fullNarrationAudioUrl) {
+      if (hasValidNarrationVoice && narrationAudioEl) {
         narrationAudioEl.currentTime = 0;
         await narrationAudioEl.play().catch(() => {});
-      } else if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const combinedText = storyboard.map(s => s.subtitle).join('. ');
-        const utter = new SpeechSynthesisUtterance(combinedText);
-        utter.lang = 'id-ID';
-        utter.onend = () => { if (isPlaying) stopPlayback(true); };
-        window.speechSynthesis.speak(utter);
       }
 
       animFrameId = requestAnimationFrame(renderLoop);
@@ -1684,10 +1776,10 @@ Balas HANYA JSON murni tanpa markdown:
     function stopPlayback(completed = false) {
       isPlaying = false;
       cancelAnimationFrame(animFrameId);
+      applyBgmDucking(false);
 
       if (bgmAudioEl) bgmAudioEl.pause();
       if (narrationAudioEl) narrationAudioEl.pause();
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
       if (currentExportMode !== 'preview' && mediaRecorder && mediaRecorder.state !== 'inactive') {
         const prevMode = currentExportMode;
@@ -1708,7 +1800,6 @@ Balas HANYA JSON murni tanpa markdown:
         : 'Pemutaran dihentikan.';
     }
 
-    // Render pratinjau awal
     drawSingleSceneToCanvas(storyboard[0], 0.35, 1000, 1000);
 
     btnGenerate.addEventListener('click', runAiAgent);
