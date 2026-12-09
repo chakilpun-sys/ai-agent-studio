@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#07090e" />
   <link rel="manifest" href="./manifest.json" />
-  <title>AI Agent Studio v5.0 — Autonomous PWA</title>
+  <title>AI Agent Studio v5.1 — Autonomous PWA</title>
   <style>
     * {
       box-sizing: border-box;
@@ -113,6 +113,7 @@
       border: 1px solid #202838;
       text-align: center;
       line-height: 1.45;
+      word-break: break-word;
     }
 
     .status-box.error {
@@ -353,7 +354,7 @@
       </details>
     </div>
 
-    <div class="version-footer">AI Agent Studio v5.0 • Sample-Accurate Audio Engine</div>
+    <div class="version-footer">AI Agent Studio v5.1 • Sample-Accurate Audio Engine</div>
   </div>
 
   <script>
@@ -415,12 +416,29 @@
     });
 
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    // Model aktif Free Tier (2026)
     const TEXT_MODELS = [
+      'gemini-3.8-flash',
+      'gemini-3.6-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
       'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
-      'gemini-3-flash-preview',
-      'gemini-3.1-flash-lite-preview'
+      'gemini-2.5-flash-lite'
     ];
+
+    // Model TTS aktif Free Tier (tanpa Pro TTS yang limit: 0)
+    const TTS_MODELS = [
+      'gemini-3.8-flash-tts',
+      'gemini-3.8-flash-lite-tts',
+      'gemini-3.1-flash-tts-preview',
+      'gemini-2.5-flash-preview-tts'
+    ];
+
+    function isHardQuotaExhausted(status, message = '') {
+      const m = String(message).toLowerCase();
+      return status === 404 || (status === 429 && (m.includes('limit: 0') || m.includes('perday') || m.includes('per day')));
+    }
 
     // ==========================================
     // 0. SARAN IDE OTOMATIS (AI + ROTASI HARIAN)
@@ -486,33 +504,30 @@ Balas HANYA JSON murni:
   "ideas": ["ide 1", "ide 2", "ide 3", "ide 4"]
 }`;
 
-      for (let attempt = 0; attempt < 2; attempt++) {
-        for (const model of TEXT_MODELS) {
-          try {
-            const res = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents: [{ parts: [{ text: prompt }] }],
-                  generationConfig: { temperature: 0.9, responseMimeType: 'application/json' }
-                })
-              }
-            );
-            if (!res.ok) continue;
-            const data = await res.json();
-            let raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            raw = raw.replace(/```json|```/g, '').trim();
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed.ideas) && parsed.ideas.length >= 3) {
-              return parsed.ideas.slice(0, 4).map((x) => String(x).trim()).filter(Boolean);
+      for (const model of TEXT_MODELS) {
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { temperature: 0.9, responseMimeType: 'application/json' }
+              })
             }
-          } catch {
-            // Lanjut ke model berikutnya
+          );
+          if (!res.ok) continue;
+          const data = await res.json();
+          let raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          raw = raw.replace(/```json|```/g, '').trim();
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.ideas) && parsed.ideas.length >= 3) {
+            return parsed.ideas.slice(0, 4).map((x) => String(x).trim()).filter(Boolean);
           }
+        } catch {
+          // Lanjut ke model berikutnya
         }
-        await sleep(700 * (attempt + 1));
       }
       return null;
     }
@@ -593,7 +608,6 @@ Balas HANYA JSON murni:
         audioCtx = new AC();
         masterDest = audioCtx.createMediaStreamDestination();
 
-        // Voice bus + realtime analyser untuk sidechain auto-ducking
         voiceGainNode = audioCtx.createGain();
         voiceGainNode.gain.value = parseFloat(voiceVolSlider.value);
         voiceAnalyser = audioCtx.createAnalyser();
@@ -602,19 +616,16 @@ Balas HANYA JSON murni:
         voiceAnalyser.connect(audioCtx.destination);
         voiceAnalyser.connect(masterDest);
 
-        // BGM bus
         bgmGainNode = audioCtx.createGain();
         bgmGainNode.gain.value = parseFloat(bgmVolSlider.value);
         bgmGainNode.connect(audioCtx.destination);
         bgmGainNode.connect(masterDest);
 
-        // SFX bus
         sfxGainNode = audioCtx.createGain();
         sfxGainNode.gain.value = Math.min(1, parseFloat(bgmVolSlider.value) * 1.1);
         sfxGainNode.connect(audioCtx.destination);
         sfxGainNode.connect(masterDest);
 
-        // Keep-alive ultra-low carrier agar muxer MP4 Android tidak memutus trek audio
         keepAliveGain = audioCtx.createGain();
         keepAliveGain.gain.value = 0.00015;
         keepAliveOsc = audioCtx.createOscillator();
@@ -660,7 +671,6 @@ Balas HANYA JSON murni:
       if (!audioCtx) return;
       const sr = audioCtx.sampleRate;
 
-      // 1. Hook Impact + Warm Chime (pembuka 3 detik pertama)
       const hookLen = Math.floor(sr * 0.45);
       sfxHookBuffer = audioCtx.createBuffer(1, hookLen, sr);
       const hData = sfxHookBuffer.getChannelData(0);
@@ -672,7 +682,6 @@ Balas HANYA JSON murni:
         hData[i] = Math.tanh((sub + c1 + c2) * 1.1);
       }
 
-      // 2. Soft Air Transition (perpindahan babak)
       const trLen = Math.floor(sr * 0.26);
       sfxTransitionBuffer = audioCtx.createBuffer(1, trLen, sr);
       const tData = sfxTransitionBuffer.getChannelData(0);
@@ -698,7 +707,6 @@ Balas HANYA JSON murni:
       src.start(when || audioCtx.currentTime);
     }
 
-    // BGM Harmonis Modern (AudioBuffer Stereo-Rich Lo-Fi/Ambient Electric Piano)
     async function buildHarmoniousBgmBuffer(mood) {
       await ensureAudioGraphReady();
       buildProceduralSfxBuffers();
@@ -711,10 +719,10 @@ Balas HANYA JSON murni:
 
       const progressions = {
         satire: [
-          { chord: [130.81, 196.00, 246.94, 293.66], melody: [392.00, 440.00, 493.88, 392.00] }, // Cmaj9
-          { chord: [110.00, 164.81, 220.00, 261.63], melody: [329.63, 392.00, 329.63, 261.63] }, // Am7
-          { chord: [87.31, 130.81, 196.00, 220.00],  melody: [293.66, 329.63, 392.00, 440.00] }, // Fadd9
-          { chord: [98.00, 146.83, 196.00, 246.94],  melody: [392.00, 349.23, 329.63, 293.66] }  // G6
+          { chord: [130.81, 196.00, 246.94, 293.66], melody: [392.00, 440.00, 493.88, 392.00] },
+          { chord: [110.00, 164.81, 220.00, 261.63], melody: [329.63, 392.00, 329.63, 261.63] },
+          { chord: [87.31, 130.81, 196.00, 220.00],  melody: [293.66, 329.63, 392.00, 440.00] },
+          { chord: [98.00, 146.83, 196.00, 246.94],  melody: [392.00, 349.23, 329.63, 293.66] }
         ],
         kids: [
           { chord: [261.63, 329.63, 392.00, 493.88], melody: [523.25, 587.33, 659.25, 783.99] },
@@ -758,7 +766,6 @@ Balas HANYA JSON murni:
         const env = Math.sin(Math.min(1, localT / 0.35) * (Math.PI / 2))
                   * Math.sin(Math.min(1, (barDur - localT) / 0.35) * (Math.PI / 2));
 
-        // Warm stereo detuned Rhodes pad
         let padL = 0;
         let padR = 0;
         bar.chord.forEach((freq, idx) => {
@@ -773,7 +780,6 @@ Balas HANYA JSON murni:
         lpR1 = lpR1 + 0.065 * (padR - lpR1);
         lpR2 = lpR2 + 0.065 * (lpR1 - lpR2);
 
-        // Soft bell/electric-piano pluck
         const stepIdx = Math.min(3, Math.floor(localT / stepDur));
         const stepLocalT = localT - stepIdx * stepDur;
         const mFreq = bar.melody[stepIdx];
@@ -781,7 +787,6 @@ Balas HANYA JSON murni:
         const pluck = (Math.sin(2 * Math.PI * mFreq * stepLocalT) * 0.72 +
                        Math.sin(2 * Math.PI * mFreq * 2 * stepLocalT) * 0.18) * pluckEnv * 0.21;
 
-        // Warm sub bass
         const bassEnv = Math.exp(-localT * 1.25);
         const bass = Math.sin(2 * Math.PI * (bar.chord[0] * 0.5) * t) * bassEnv * 0.28;
 
@@ -816,7 +821,7 @@ Balas HANYA JSON murni:
     let storyboard = [
       {
         beatRole: 'HOOK',
-        tag: 'HOOK • STUDIO v5.0',
+        tag: 'HOOK • STUDIO v5.1',
         title: 'SIAP PRODUKSI',
         subtitle: 'Ketik topik apa saja di bawah... AI merakit 4 babak presisi dengan sinkronisasi audio mutlak!',
         palette: ['#0f172a', '#1e3a8a', '#38bdf8'],
@@ -916,11 +921,14 @@ Balas HANYA JSON murni tanpa markdown:
   ]
 }`;
 
+      const disabledModels = new Set();
       let lastErr = null;
-      for (let round = 0; round < 3; round++) {
+
+      for (let round = 0; round < 2; round++) {
         for (const model of TEXT_MODELS) {
+          if (disabledModels.has(model)) continue;
           try {
-            loaderSub.textContent = `Menyusun naskah & visual via ${model} (${round + 1}/3)...`;
+            loaderSub.textContent = `Menyusun naskah & visual via ${model}...`;
             const res = await fetch(
               `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
               {
@@ -934,8 +942,13 @@ Balas HANYA JSON murni tanpa markdown:
             );
             if (!res.ok) {
               const err = await res.json().catch(() => ({}));
-              lastErr = new Error(err.error?.message || `HTTP ${res.status}`);
-              await sleep(800);
+              const msg = err.error?.message || `HTTP ${res.status}`;
+              lastErr = new Error(`${model}: ${msg}`);
+              if (isHardQuotaExhausted(res.status, msg)) {
+                disabledModels.add(model);
+              } else {
+                await sleep(700);
+              }
               continue;
             }
             const data = await res.json();
@@ -947,10 +960,11 @@ Balas HANYA JSON murni tanpa markdown:
             }
           } catch (e) {
             lastErr = e;
-            await sleep(800);
+            await sleep(700);
           }
         }
-        await sleep(1500 * (round + 1));
+        if (disabledModels.size === TEXT_MODELS.length) break;
+        await sleep(1200);
       }
       throw lastErr || new Error('Gagal menyusun storyboard dari Gemini API.');
     }
@@ -968,7 +982,6 @@ Balas HANYA JSON murni tanpa markdown:
       return bytes;
     }
 
-    // Konversi langsung PCM 16-bit LE atau encoded audio menjadi Web Audio AudioBuffer murni
     async function decodeGeminiAudioPartToBuffer(audioPart) {
       await ensureAudioGraphReady();
       const mime = (audioPart.inlineData.mimeType || 'audio/pcm').toLowerCase();
@@ -990,13 +1003,11 @@ Balas HANYA JSON murni tanpa markdown:
       return await audioCtx.decodeAudioData(arrayBuf);
     }
 
-    // Potong & pangkas keheningan agar setiap babak punya AudioBuffer sendiri dengan 0 ms delay!
     function sliceBufferIntoGaplessSceneClips(masterBuffer, scenes) {
       const sr = masterBuffer.sampleRate;
       const raw = masterBuffer.getChannelData(0);
       const total = raw.length;
 
-      // 1. Pangkas silence awal & akhir master audio (sisakan 40ms padding)
       const ampThresh = 0.012;
       let startIdx = 0;
       while (startIdx < total && Math.abs(raw[startIdx]) < ampThresh) startIdx++;
@@ -1010,7 +1021,6 @@ Balas HANYA JSON murni tanpa markdown:
       const trimmedLen = Math.max(Math.floor(sr * 0.5), endIdx - startIdx + 1);
       const trimmed = raw.subarray(startIdx, startIdx + trimmedLen);
 
-      // 2. Hitung bobot karakter per babak
       const weights = scenes.map((s) => Math.max(8, (s.subtitle || '').replace(/\s+/g, ' ').trim().length));
       const totalW = weights.reduce((a, b) => a + b, 0);
       const targetEndRatios = [];
@@ -1020,8 +1030,7 @@ Balas HANYA JSON murni tanpa markdown:
         targetEndRatios.push(acc / totalW);
       }
 
-      // 3. Cari lembah energi (jeda antar kalimat) di sekitar batas target tiap babak
-      const winSize = Math.floor(sr * 0.03); // 30ms window
+      const winSize = Math.floor(sr * 0.03);
       const numWins = Math.floor(trimmedLen / winSize);
       const energies = new Float32Array(numWins);
       for (let w = 0; w < numWins; w++) {
@@ -1038,7 +1047,7 @@ Balas HANYA JSON murni tanpa markdown:
       for (let i = 0; i < scenes.length - 1; i++) {
         const expectedSample = Math.floor(targetEndRatios[i] * trimmedLen);
         const expectedWin = Math.floor(expectedSample / winSize);
-        const searchRadius = Math.floor(1.3 / 0.03); // +-1.3 detik
+        const searchRadius = Math.floor(1.3 / 0.03);
         const minWin = Math.max(Math.floor(splitSamples[i] / winSize) + 12, expectedWin - searchRadius);
         const maxWin = Math.min(numWins - 12, expectedWin + searchRadius);
 
@@ -1055,13 +1064,11 @@ Balas HANYA JSON murni tanpa markdown:
       }
       splitSamples.push(trimmedLen);
 
-      // 4. Ekstrak tiap irisan menjadi AudioBuffer terpisah yang dipangkas silence-nya (0 ms dead-air!)
-      const fadeSamples = Math.floor(sr * 0.015); // 15ms micro-fade anti-klik
+      const fadeSamples = Math.floor(sr * 0.015);
       return scenes.map((_, idx) => {
         let s0 = splitSamples[idx];
         let s1 = splitSamples[idx + 1];
 
-        // Pangkas jeda diam panjang di awal/akhir klip babak ini (sisakan 35ms napas alami)
         while (s0 < s1 - sr * 0.3 && Math.abs(trimmed[s0]) < ampThresh) s0++;
         while (s1 > s0 + sr * 0.3 && Math.abs(trimmed[s1 - 1]) < ampThresh) s1--;
         s0 = Math.max(splitSamples[idx], s0 - Math.floor(sr * 0.035));
@@ -1097,19 +1104,20 @@ Balas HANYA JSON murni tanpa markdown:
         calm: 'Bacakan dengan suara lembut, hangat, dan menyentuh hati dengan alunan nada alami tanpa jeda diam yang terlalu panjang.'
       };
 
-      // Pisahkan dengan jeda kalimat normal (tanpa ' ... ') agar transisi antar babak padat & natural
       const combinedScript = scenes
         .map((s) => s.subtitle.replace(/\.\.\./g, ',').trim())
         .join('\n');
 
       const voiceName = voiceProfiles[mood] || 'Puck';
-      const ttsModels = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
-      let lastErrorMsg = 'Respons audio Gemini TTS kosong.';
+      const exhaustedModels = new Set();
+      const modelErrors = [];
 
-      for (let attempt = 0; attempt < 3; attempt++) {
-        for (const model of ttsModels) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        for (const model of TTS_MODELS) {
+          if (exhaustedModels.has(model)) continue;
+
           try {
-            loaderSub.textContent = `Merekam suara narator Gemini (${model}, percobaan ${attempt + 1}/3)...`;
+            loaderSub.textContent = `Merekam suara narator via ${model}...`;
             const res = await fetch(
               `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
               {
@@ -1135,8 +1143,15 @@ Balas HANYA JSON murni tanpa markdown:
 
             if (!res.ok) {
               const errJson = await res.json().catch(() => ({}));
-              lastErrorMsg = `HTTP ${res.status} (${model}): ${errJson.error?.message || 'Gagal memanggil TTS'}`;
-              await sleep(1200 * (attempt + 1));
+              const rawMsg = errJson.error?.message || `HTTP ${res.status}`;
+              const shortReason = rawMsg.split('.')[0];
+              modelErrors.push(`${model}: ${shortReason}`);
+
+              if (isHardQuotaExhausted(res.status, rawMsg)) {
+                exhaustedModels.add(model);
+              } else {
+                await sleep(1000);
+              }
               continue;
             }
 
@@ -1147,25 +1162,30 @@ Balas HANYA JSON murni tanpa markdown:
             );
 
             if (!audioPart) {
-              lastErrorMsg = `Model ${model} tidak mengembalikan data audio.`;
+              modelErrors.push(`${model}: data audio kosong`);
+              exhaustedModels.add(model);
               continue;
             }
 
             const masterBuffer = await decodeGeminiAudioPartToBuffer(audioPart);
             if (!masterBuffer || masterBuffer.duration < 1.0) {
-              lastErrorMsg = 'Durasi audio TTS terlalu pendek atau rusak.';
+              modelErrors.push(`${model}: durasi audio terlalu pendek`);
               continue;
             }
 
             return sliceBufferIntoGaplessSceneClips(masterBuffer, scenes);
           } catch (err) {
-            lastErrorMsg = err.message || String(err);
-            await sleep(1200 * (attempt + 1));
+            modelErrors.push(`${model}: ${err.message || String(err)}`);
+            await sleep(900);
           }
         }
+
+        if (exhaustedModels.size === TTS_MODELS.length) break;
+        await sleep(1200);
       }
 
-      throw new Error(`Suara narator Gemini gagal dibuat — ${lastErrorMsg}`);
+      const uniqueSummary = [...new Set(modelErrors)].join(' | ');
+      throw new Error(`Suara narator Gemini gagal dibuat — ${uniqueSummary}`);
     }
 
     // ==========================================
@@ -1657,7 +1677,6 @@ Balas HANYA JSON murni tanpa markdown:
       }
     }
 
-    // Putar babak ke-idx dan langsung rantai ke babak berikutnya tepat saat onended (0 ms delay)
     function playSceneClipChain(idx, token) {
       if (!isPlaying || token !== playbackToken) return;
       if (idx >= storyboard.length) {
