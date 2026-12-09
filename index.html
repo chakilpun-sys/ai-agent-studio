@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#07090e" />
   <link rel="manifest" href="./manifest.json" />
-  <title>AI Agent Studio v5.1 — Autonomous PWA</title>
+  <title>AI Agent Studio v5.2 — Autonomous PWA</title>
   <style>
     * {
       box-sizing: border-box;
@@ -354,7 +354,7 @@
       </details>
     </div>
 
-    <div class="version-footer">AI Agent Studio v5.1 • Sample-Accurate Audio Engine</div>
+    <div class="version-footer">AI Agent Studio v5.2 • Pure Script Audio Sync</div>
   </div>
 
   <script>
@@ -417,7 +417,6 @@
 
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-    // Model aktif Free Tier (2026)
     const TEXT_MODELS = [
       'gemini-3.8-flash',
       'gemini-3.6-flash',
@@ -427,7 +426,6 @@
       'gemini-2.5-flash-lite'
     ];
 
-    // Model TTS aktif Free Tier (tanpa Pro TTS yang limit: 0)
     const TTS_MODELS = [
       'gemini-3.8-flash-tts',
       'gemini-3.8-flash-lite-tts',
@@ -525,9 +523,7 @@ Balas HANYA JSON murni:
           if (Array.isArray(parsed.ideas) && parsed.ideas.length >= 3) {
             return parsed.ideas.slice(0, 4).map((x) => String(x).trim()).filter(Boolean);
           }
-        } catch {
-          // Lanjut ke model berikutnya
-        }
+        } catch {}
       }
       return null;
     }
@@ -544,9 +540,7 @@ Balas HANYA JSON murni:
             renderIdeas(cached.ideas, cached.label || `Ide segar (${todayKey})`);
             return;
           }
-        } catch {
-          // Abaikan cache rusak
-        }
+        } catch {}
       }
 
       if (apiKey) {
@@ -821,7 +815,7 @@ Balas HANYA JSON murni:
     let storyboard = [
       {
         beatRole: 'HOOK',
-        tag: 'HOOK • STUDIO v5.1',
+        tag: 'HOOK • STUDIO v5.2',
         title: 'SIAP PRODUKSI',
         subtitle: 'Ketik topik apa saja di bawah... AI merakit 4 babak presisi dengan sinkronisasi audio mutlak!',
         palette: ['#0f172a', '#1e3a8a', '#38bdf8'],
@@ -1096,17 +1090,17 @@ Balas HANYA JSON murni tanpa markdown:
         facts: 'Puck',
         calm: 'Kore'
       };
-      const actingDirections = {
-        satire: 'Bacakan dengan gaya kreator komedi satir yang tengil, cerdas, ekspresif, tempo cepat mengalir tanpa jeda panjang antar kalimat, dan tekankan kata-kata KAPITAL.',
-        kids: 'Bacakan dengan gaya pendongeng anak yang sangat ekspresif, ceria, ritme lincah tanpa jeda panjang, dan ucapkan kata-kata KAPITAL dengan penuh semangat.',
-        mystery: 'Bacakan dengan dinamika horor/misteri yang intens dan tidak flat: mulai penuh rasa ingin tahu di kalimat pembuka, lalu tekan kata-kata KAPITAL dengan suara berat dramatis.',
-        facts: 'Bacakan dengan gaya kreator fakta viral yang enerjik, ritmis, tajam, tempo cepat meyakinkan dari awal sampai akhir tanpa jeda lama.',
-        calm: 'Bacakan dengan suara lembut, hangat, dan menyentuh hati dengan alunan nada alami tanpa jeda diam yang terlalu panjang.'
-      };
 
-      const combinedScript = scenes
-        .map((s) => s.subtitle.replace(/\.\.\./g, ',').trim())
-        .join('\n');
+      // HANYA kirim naskah murni tanpa teks instruksi agar TTS tidak membacakan perintah!
+      // Gunakan baris kosong (\n\n) agar TTS memberi jeda napas jelas di batas tiap babak untuk pemotongan akurat.
+      const pureScriptOnly = scenes
+        .map((s) => s.subtitle
+          .replace(/\([^)]*\)|\[[^\]]*\]/g, '')
+          .replace(/\.\.\./g, ',')
+          .replace(/\s+/g, ' ')
+          .trim()
+        )
+        .join('\n\n');
 
       const voiceName = voiceProfiles[mood] || 'Puck';
       const exhaustedModels = new Set();
@@ -1126,7 +1120,7 @@ Balas HANYA JSON murni tanpa markdown:
                 body: JSON.stringify({
                   contents: [{
                     parts: [{
-                      text: `${actingDirections[mood] || actingDirections.satire}\n\nNaskah 4 babak:\n${combinedScript}`
+                      text: pureScriptOnly
                     }]
                   }],
                   generationConfig: {
@@ -1283,7 +1277,7 @@ Balas HANYA JSON murni tanpa markdown:
         btnGenerate.disabled = false;
         setActionButtonsEnabled(true);
 
-        setStatus(`✅ Siap (${totalAudioSec.toFixed(1)} dtk)! 4 klip audio terpisah terkunci ke visual & MP4.`);
+        setStatus(`✅ Siap (${totalAudioSec.toFixed(1)} dtk)! 4 klip audio murni terkunci ke visual & MP4.`);
         await startPlayback('preview');
       } catch (err) {
         loaderOverlay.style.display = 'none';
