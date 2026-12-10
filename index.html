@@ -1196,40 +1196,49 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
     async function generateAndSliceTTS(apiKey, scenes, voiceName) {
       const ctxAudio = getAudioContext();
       const combinedScript = scenes.map((s) => s.narration).join('\n\n... \n\n');
+      const ttsModels = ['gemini-3.8-flash-tts', 'gemini-3.8-flash', 'gemini-2.5-flash-preview-tts'];
+      let lastErr = null;
 
-const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const body = {
-        contents: [{ parts: [{ text: combinedScript }] }],
-        generationConfig: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: {
-                voiceName: voiceName || 'Puck'
+      for (const model of ttsModels) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const body = {
+            contents: [{ parts: [{ text: combinedScript }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: {
+                    voiceName: voiceName || 'Puck'
+                  }
+                }
               }
             }
+          };
+
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error?.message || `TTS HTTP ${res.status}`);
           }
+
+          const inlineData = data.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+          if (!inlineData || !inlineData.data) {
+            throw new Error('Data audio TTS tidak ditemukan dalam respons');
+          }
+
+          const fullBuffer = await decodeGeminiAudio(inlineData.data, inlineData.mimeType || '', ctxAudio);
+          return sliceAudioByScenes(fullBuffer, scenes, ctxAudio);
+        } catch (err) {
+          lastErr = err;
         }
-      };
-
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error?.message || `TTS HTTP ${res.status}`);
       }
-
-      const inlineData = data.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-      if (!inlineData || !inlineData.data) {
-        throw new Error('Data audio TTS tidak ditemukan dalam respons');
-      }
-
-      const fullBuffer = await decodeGeminiAudio(inlineData.data, inlineData.mimeType || '', ctxAudio);
-      return sliceAudioByScenes(fullBuffer, scenes, ctxAudio);
+      throw lastErr || new Error('Gagal menghasilkan audio TTS');
     }
 
     async function decodeGeminiAudio(base64Str, mimeType, ctxAudio) {
