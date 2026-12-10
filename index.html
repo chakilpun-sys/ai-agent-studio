@@ -859,7 +859,12 @@
       });
     }
 
-    async function loadIdeas(forceLive) {
+        async function loadIdeas(forceLive) {
+      const btnRefresh = document.getElementById('btnRefreshIdeas');
+      const prevIdeas = Array.from(ideaList.querySelectorAll('.idea-item span:first-child'))
+        .map((el) => el.textContent.trim())
+        .filter(Boolean);
+
       const cacheKey = `${LS_IDEAS_CACHE}_${activeNiche}`;
       if (!forceLive) {
         const cached = localStorage.getItem(cacheKey);
@@ -876,11 +881,17 @@
 
       const apiKey = apiKeyInput.value.trim();
       if (!apiKey) {
-        renderIdeaItems(getFallbackIdeas(activeNiche), false);
+        const shuffled = [...getFallbackIdeas(activeNiche)].sort(() => Math.random() - 0.5);
+        renderIdeaItems(shuffled, false);
+        setStatus('ℹ️ Isi Gemini API Key di Pengaturan bawah untuk menarik tren live.', '');
         return;
       }
 
-      ideaList.innerHTML = `<div style="font-size:12px;color:#94a3b8;padding:8px;text-align:center;">🔍 Mencari tren live hari ini (${TODAY_FULL_ID})...</div>`;
+      if (btnRefresh) {
+        btnRefresh.disabled = true;
+        btnRefresh.textContent = '⏳ Mengacak...';
+      }
+      ideaList.innerHTML = `<div style="font-size:12px;color:#94a3b8;padding:8px;text-align:center;">🔍 Mencari tren live baru (${TODAY_FULL_ID})...</div>`;
 
       const nicheLabelMap = {
         all: 'semua topik viral di Indonesia (teknologi, gaya hidup, keuangan, fenomena sosial)',
@@ -890,22 +901,44 @@
         mystery: 'misteri sains, fakta unik dunia, dan fenomena mengejutkan'
       };
 
-      const searchPrompt = `Hari ini adalah ${TODAY_FULL_ID}. Cari berita atau topik tren paling relevan dan menarik di Indonesia saat ini untuk kategori: ${nicheLabelMap[activeNiche] || nicheLabelMap.all}.
-Buat tepat 4 ide judul/topik video pendek (TikTok/Reels/Shorts) yang memancing rasa penasaran tinggi dalam bahasa Indonesia.
-Balas HANYA dalam format array JSON murni berisi 4 string, tanpa penjelasan lain. Contoh: ["Ide 1", "Ide 2", "Ide 3", "Ide 4"]`;
+      const avoidClause = (forceLive && prevIdeas.length > 0)
+        ? `\nWAJIB berikan sudut pandang baru yang BERBEDA dan JANGAN ulangi ide ini: ${JSON.stringify(prevIdeas)}.`
+        : '';
+
+      const searchPrompt = `Hari ini adalah ${TODAY_FULL_ID}. Cari topik tren paling menarik dan relevan di Indonesia untuk kategori: ${nicheLabelMap[activeNiche] || nicheLabelMap.all}.${avoidClause}
+Buat tepat 4 ide judul video pendek (TikTok/Reels/Shorts) yang memancing rasa penasaran tinggi dalam bahasa Indonesia.
+Balas HANYA array JSON murni berisi 4 string tanpa teks lain. Contoh: ["Ide 1", "Ide 2", "Ide 3", "Ide 4"]`;
 
       try {
-        const rawText = await callGeminiText(apiKey, searchPrompt, true);
-        const match = rawText.match(/\[[\s\S]*\]/);
-        if (!match) throw new Error('Format tren tidak terbaca');
+        let rawText = '';
+        try {
+          rawText = await callGeminiText(apiKey, searchPrompt, true, false);
+        } catch (_) {
+          rawText = await callGeminiText(apiKey, searchPrompt, false, true);
+        }
+
+        const match = rawText.match(/\[\s*"[\s\S]*?"\s*\]/);
+        if (!match) throw new Error('Format daftar tren tidak terbaca');
         const arr = JSON.parse(match[0]).slice(0, 4);
-        if (!Array.isArray(arr) || arr.length === 0) throw new Error('Daftar kosong');
+        if (!Array.isArray(arr) || arr.length === 0) throw new Error('Daftar tren kosong');
+
         localStorage.setItem(cacheKey, JSON.stringify(arr));
         renderIdeaItems(arr, true);
       } catch (err) {
-        renderIdeaItems(getFallbackIdeas(activeNiche), false);
+        const shuffled = [...getFallbackIdeas(activeNiche)].sort(() => Math.random() - 0.5);
+        renderIdeaItems(shuffled, false);
+        const warn = document.createElement('div');
+        warn.style.cssText = 'font-size:11px;color:#fca5a5;margin-top:4px;text-align:center;';
+        warn.textContent = `⚠️ Tren live gagal dimuat (${err.message}), menampilkan ide cadangan acak.`;
+        ideaList.appendChild(warn);
+      } finally {
+        if (btnRefresh) {
+          btnRefresh.disabled = false;
+          btnRefresh.textContent = '🔄 Acak Ulang Live';
+        }
       }
     }
+
 
     async function callGeminiText(apiKey, promptText, useGoogleSearch = false, forceJson = false) {
       const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
