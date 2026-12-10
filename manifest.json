@@ -1,6 +1,6 @@
 {
-  "name": "AI Agent Studio v6.0",
-  "short_name": "AI Studio v6.0",
+  "name": "AI Agent Studio v6.0.1",
+  "short_name": "AI Studio",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#07090e",
