@@ -1,7 +1,8 @@
-const CACHE_NAME = 'ai-agent-studio-v6.0.1';
+const CACHE_NAME = 'ai-agent-studio-v6.0';
 const CORE_ASSETS = [
   './',
   './index.html',
+  './manifest.json',
   './sw.js'
 ];
 
@@ -9,8 +10,9 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      await cache.addAll(CORE_ASSETS);
-      await cache.add('./manifest.json').catch(() => {});
+      for (const asset of CORE_ASSETS) {
+        await cache.add(asset).catch(() => {});
+      }
     })
   );
 });
