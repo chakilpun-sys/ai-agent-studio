@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b0f19" />
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json?v=62" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>AI Agent Studio v6.1</title>
+  <title>AI Agent Studio v6.2</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -414,7 +414,7 @@
   <div class="container">
     <header>
       <div class="brand">
-        <span class="brand-badge">STUDIO v6.1</span>
+        <span class="brand-badge">STUDIO v6.2</span>
         <h1>AI Agent Video Studio</h1>
       </div>
       <button type="button" class="btn-ghost" id="btnResetDraft" style="padding: 6px 10px; font-size: 11px;">🗑️ Reset Draft</button>
@@ -448,7 +448,7 @@
         <button type="button" class="btn-teal" id="btnShare">📤 Share</button>
       </div>
 
-      <!-- Instant Tap Share Button (Bypasses Chrome Async Gesture Timeout) -->
+      <!-- Instant Tap Share Button -->
       <div class="share-ready-box" id="shareReadyWrap">
         <button type="button" class="btn-teal" id="btnShareNow" style="width: 100%; padding: 12px; border: 1px solid #5eead4;">
           ✅ Video Siap! Ketuk untuk Bagikan Sekarang
@@ -522,7 +522,7 @@
       </div>
 
       <button type="button" class="btn-primary" id="btnGenerate" style="width: 100%; margin-top: 12px; padding: 13px; font-size: 14px;">
-        ✨ Racik Video & Suara AI v6.1
+        ✨ Racik Video & Suara AI v6.2
       </button>
     </div>
 
@@ -581,12 +581,12 @@
 
     <!-- FOOTER VERSION & SYNC INFO -->
     <footer class="app-footer" id="footerVersion">
-      <strong>AI Agent Studio v6.1</strong> • Kanvas 9:16, Visual Berlapis &amp; Share Instan • <span id="swStatusText">Memeriksa sinkronisasi...</span>
+      <strong>AI Agent Studio v6.2</strong> • Auto-Failover 4 Model &amp; Share Instan • <span id="swStatusText">Memeriksa sinkronisasi...</span>
     </footer>
   </div>
 
   <script>
-    const APP_VERSION = 'v6.1';
+    const APP_VERSION = 'v6.2';
     const swStatusText = document.getElementById('swStatusText');
 
     if ('serviceWorker' in navigator) {
@@ -709,6 +709,8 @@
         bgmType: 'edu'
       }
     };
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     function getFallbackIdeas(niche) {
       const pool = {
@@ -853,13 +855,13 @@
           topicInput.value = text;
           savePrefs();
           ideaDrawer.classList.remove('open');
-          setStatus('✅ Topik dipilih! Klik "Racik Video & Suara AI v6.1" untuk mulai.', 'ok');
+          setStatus('✅ Topik dipilih! Klik "Racik Video & Suara AI v6.2" untuk mulai.', 'ok');
         });
         ideaList.appendChild(div);
       });
     }
 
-        async function loadIdeas(forceLive) {
+    async function loadIdeas(forceLive) {
       const btnRefresh = document.getElementById('btnRefreshIdeas');
       const prevIdeas = Array.from(ideaList.querySelectorAll('.idea-item span:first-child'))
         .map((el) => el.textContent.trim())
@@ -883,7 +885,7 @@
       if (!apiKey) {
         const shuffled = [...getFallbackIdeas(activeNiche)].sort(() => Math.random() - 0.5);
         renderIdeaItems(shuffled, false);
-        setStatus('ℹ️ Isi Gemini API Key di Pengaturan bawah untuk menarik tren live.', '');
+        setStatus('ℹ️ Isi Gemini API Key di Pengaturan bawah untuk menarik tren live.');
         return;
       }
 
@@ -929,7 +931,7 @@ Balas HANYA array JSON murni berisi 4 string tanpa teks lain. Contoh: ["Ide 1", 
         renderIdeaItems(shuffled, false);
         const warn = document.createElement('div');
         warn.style.cssText = 'font-size:11px;color:#fca5a5;margin-top:4px;text-align:center;';
-        warn.textContent = `⚠️ Tren live gagal dimuat (${err.message}), menampilkan ide cadangan acak.`;
+        warn.textContent = `⚠️ Tren live sedang padat (${err.message}), menampilkan ide cadangan acak.`;
         ideaList.appendChild(warn);
       } finally {
         if (btnRefresh) {
@@ -939,12 +941,18 @@ Balas HANYA array JSON murni berisi 4 string tanpa teks lain. Contoh: ["Ide 1", 
       }
     }
 
-
-    async function callGeminiText(apiKey, promptText, useGoogleSearch = false, forceJson = false) {
-      const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+    // 4-Tier Multi-Model Text & JSON Failover with Smart Retry
+    async function callGeminiText(apiKey, promptText, useGoogleSearch = false, forceJson = false, onSwitchModel = null) {
+      const models = [
+        'gemini-3.8-flash',
+        'gemini-3.6-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-4-hydrogen'
+      ];
       let lastErr = null;
 
-      for (const model of models) {
+      for (let i = 0; i < models.length; i++) {
+        const model = models[i];
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
           const body = {
@@ -968,7 +976,8 @@ Balas HANYA array JSON murni berisi 4 string tanpa teks lain. Contoh: ["Ide 1", 
 
           const data = await res.json();
           if (!res.ok) {
-            throw new Error(data.error?.message || `HTTP ${res.status}`);
+            const msg = data.error?.message || `HTTP ${res.status}`;
+            throw new Error(msg);
           }
 
           const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
@@ -976,13 +985,19 @@ Balas HANYA array JSON murni berisi 4 string tanpa teks lain. Contoh: ["Ide 1", 
           return text;
         } catch (err) {
           lastErr = err;
+          if (i < models.length - 1) {
+            const nextModel = models[i + 1];
+            if (onSwitchModel) {
+              onSwitchModel(model, nextModel);
+            }
+            await sleep(1400);
+          }
         }
       }
-      throw lastErr || new Error('Gagal menghubungi Gemini API');
+      throw lastErr || new Error('Semua jalur model AI sedang sibuk');
     }
 
-    // Sharpened v6.1 Prompt (Rich Layered Vector Visuals + Automatic Scenery)
-    function buildPromptV61(topic, sceneCount, selectedTheme) {
+    function buildPromptV62(topic, sceneCount, selectedTheme) {
       const themeInstruction = selectedTheme === 'auto'
         ? 'Deteksi tema paling cocok dari topik (pilih salah satu: "satire", "mystery", "tech", "psych", atau "edu").'
         : `WAJIB gunakan tema "${selectedTheme}" (${THEME_CONFIG[selectedTheme].label}) secara konsisten dari awal hingga akhir.`;
@@ -1062,8 +1077,10 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         const selectedVoice = voiceSelect.value;
 
         setStatus(`🧠 AI Agent sedang meracik naskah ${sceneCount} babak & ilustrasi berlapis...`);
-        const promptText = buildPromptV61(topic, sceneCount, selectedTheme);
-        const rawJson = await callGeminiText(apiKey, promptText, false, true);
+        const promptText = buildPromptV62(topic, sceneCount, selectedTheme);
+        const rawJson = await callGeminiText(apiKey, promptText, false, true, (failedModel, nextModel) => {
+          setStatus(`⏳ ${failedModel} sedang padat, beralih otomatis ke cadangan (${nextModel})...`);
+        });
 
         const parsed = safeParseProjectJson(rawJson, selectedTheme);
         const activeThemeKey = selectedTheme !== 'auto' ? selectedTheme : (THEME_CONFIG[parsed.theme] ? parsed.theme : 'tech');
@@ -1200,7 +1217,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
     function svgToImage(svgString) {
       return new Promise((resolve) => {
         let safeSvg = (svgString || '').trim();
-        // Remove any accidental <text> tags inside SVG so subtitles remain clean
         safeSvg = safeSvg.replace(/<text[\s\S]*?<\/text>/gi, '');
 
         if (!safeSvg.startsWith('<svg')) {
@@ -1244,13 +1260,15 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       return audioCtx;
     }
 
+    // 2-Tier Official TTS Failover (gemini-3.8-flash-tts -> gemini-3.8-flash-lite-tts)
     async function generateAndSliceTTS(apiKey, scenes, voiceName) {
       const ctxAudio = getAudioContext();
       const combinedScript = scenes.map((s) => s.narration).join('\n\n... \n\n');
-      const ttsModels = ['gemini-3.8-flash-tts', 'gemini-3.8-flash', 'gemini-2.5-flash-preview-tts'];
+      const ttsModels = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
       let lastErr = null;
 
-      for (const model of ttsModels) {
+      for (let i = 0; i < ttsModels.length; i++) {
+        const model = ttsModels[i];
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
           const body = {
@@ -1287,6 +1305,11 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
           return sliceAudioByScenes(fullBuffer, scenes, ctxAudio);
         } catch (err) {
           lastErr = err;
+          if (i < ttsModels.length - 1) {
+            const nextModel = ttsModels[i + 1];
+            setStatus(`⏳ Suara utama padat, beralih ke cadangan (${nextModel})...`);
+            await sleep(1400);
+          }
         }
       }
       throw lastErr || new Error('Gagal menghasilkan audio TTS');
@@ -1529,7 +1552,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 
       ctx.fillStyle = '#94a3b8';
       ctx.font = '500 32px sans-serif';
-      ctx.fillText('Visual Berlapis • Latar Otomatis • Share Instan', 540, 935);
+      ctx.fillText('Auto-Failover 4 Model • Latar Otomatis • Share Instan', 540, 935);
     }
 
     function renderSceneFrame(sceneIdx, progress01) {
@@ -1537,7 +1560,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       const sc = currentProject.scenes[sceneIdx];
       const themeCfg = THEME_CONFIG[currentProject.theme] || THEME_CONFIG.tech;
 
-      // 1. Background Gradient
       const grad = ctx.createLinearGradient(0, 0, 0, 1920);
       grad.addColorStop(0, themeCfg.bgTop);
       grad.addColorStop(0.55, '#0c1324');
@@ -1545,7 +1567,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1080, 1920);
 
-      // Floating Glowing Particles
       for (let p = 0; p < 22; p++) {
         const px = ((p * 197 + sceneIdx * 83) % 1000) + 40;
         const py = ((p * 271 - progress01 * 180 + 1920) % 1750) + 80;
@@ -1556,10 +1577,8 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         ctx.fill();
       }
 
-      // 2. Automatic Parallax Environmental Sweetener (With Luminous Rim Lighting)
       drawSceneryLayer(sc.scenery || themeCfg.defaultScenery, themeCfg, progress01);
 
-      // 3. Top Act Badge & Scene Headline
       ctx.save();
       ctx.textAlign = 'center';
       ctx.fillStyle = themeCfg.accent;
@@ -1573,7 +1592,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       ctx.fillText(sc.headline, 540, 285);
       ctx.restore();
 
-      // 4. Center Stage: Kinetic Orbital Rings + Dynamic Camera Motion + Layered SVG
       drawKineticStage(sceneIdx, progress01, themeCfg);
 
       const img = sceneImages[sceneIdx];
@@ -1583,7 +1601,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         const ease = 1 - Math.pow(1 - entrance, 3);
         const bob = Math.sin(progress01 * Math.PI * 4) * 14;
 
-        // Active Camera Motion (Zoom-in, Zoom-out, Pan-left, Pan-right, Pulse)
         let camScale = 1.0;
         let panX = 0;
         if (sc.camera === 'zoom-in') {
@@ -1614,12 +1631,10 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         ctx.restore();
       }
 
-      // 5. Dynamic Callout Stamp Badge
       if (sc.callout) {
         drawCalloutBadge(sc.callout, progress01, themeCfg.accent);
       }
 
-      // 6. Bottom Subtitles with Keyword Highlighting
       drawHighlightedSubtitles(sc.narration, progress01);
     }
 
@@ -1627,7 +1642,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       ctx.save();
       ctx.translate(540, 805);
 
-      // Soft Radial Backdrop Glow
       const glow = ctx.createRadialGradient(0, 0, 50, 0, 0, 410);
       glow.addColorStop(0, themeCfg.sceneryRim);
       glow.addColorStop(0.6, 'rgba(99, 102, 241, 0.12)');
@@ -1637,7 +1651,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       ctx.arc(0, 0, 410, 0, Math.PI * 2);
       ctx.fill();
 
-      // Rotating Outer Dashed Orbit Ring
       ctx.save();
       ctx.rotate(progress01 * Math.PI * 0.6 + sceneIdx);
       ctx.strokeStyle = themeCfg.sceneryRim;
@@ -1648,7 +1661,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       ctx.stroke();
       ctx.restore();
 
-      // Counter-Rotating Inner Ring
       ctx.save();
       ctx.rotate(-progress01 * Math.PI * 0.4);
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
@@ -1738,7 +1750,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
           ctx.fill();
         }
       } else if (type === 'room') {
-        // Stylized studio window + desk silhouette with rim glow
         ctx.strokeRect(110 + shift * 0.4, 980, 260, 320);
         ctx.beginPath();
         ctx.moveTo(240 + shift * 0.4, 980);
@@ -1752,7 +1763,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         ctx.strokeRect(620 + shift * 0.7, 1210, 340, 195);
         ctx.fillRect(765 + shift * 0.7, 1405, 50, 35);
       } else {
-        // Luminous Cyber Grid
         for (let y = 1240; y <= 1920; y += 72) {
           ctx.beginPath();
           ctx.moveTo(0, y);
@@ -2038,7 +2048,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       playAnimId = requestAnimationFrame(tick);
     }
 
-    // Download MP4
     document.getElementById('btnDownload').addEventListener('click', async () => {
       if (!currentProject) {
         setStatus('⚠️ Buat video terlebih dahulu sebelum mengunduh.', 'err');
@@ -2071,7 +2080,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       playTimeline(true, triggerSave);
     });
 
-    // Native Share Helper (Instant User Gesture Safe)
     async function executeNativeShare(videoBlob) {
       const fileName = `ai-studio-${currentProject.theme}-${Date.now()}.mp4`;
       const file = new File([videoBlob], fileName, { type: 'video/mp4' });
@@ -2094,7 +2102,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         setStatus('✅ Video & caption berhasil dibagikan!', 'ok');
       } catch (err) {
         if (err.name === 'NotAllowedError') {
-          // Gesture timeout: show instant tap button
           shareReadyWrap.classList.add('open');
           setStatus('📲 Ketuk tombol hijau "Video Siap! Ketuk untuk Bagikan Sekarang" di atas.', 'ok');
         } else {
@@ -2110,7 +2117,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       }
       stopPlayback();
 
-      // If already recorded, open Android Share Sheet immediately within 0ms user gesture
       if (lastRecordedBlob) {
         await executeNativeShare(lastRecordedBlob);
         return;
@@ -2120,7 +2126,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       if (!ready) return;
 
       setStatus('🔴 Merekam video terlebih dahulu sebelum membuka menu Share...');
-      playTimeline(true, (videoBlob) => {
+      playTimeline(true, () => {
         shareReadyWrap.classList.add('open');
         setStatus('✅ Rekaman selesai! Ketuk tombol "Video Siap! Ketuk untuk Bagikan Sekarang" di atas.', 'ok');
       });
@@ -2131,7 +2137,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       await executeNativeShare(lastRecordedBlob);
     });
 
-    // Cloudinary Upload + Make.com Webhook Auto-Post Bridge
     document.getElementById('btnWebhook').addEventListener('click', async () => {
       if (!currentProject) {
         setStatus('⚠️ Buat video terlebih dahulu sebelum mengirim Webhook.', 'err');
