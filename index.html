@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0f19" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>AI Agent Studio v6.0</title>
+  <title>AI Agent Studio v6.1</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -16,7 +16,6 @@
       --text: #f1f5f9;
       --muted: #94a3b8;
       --primary: #6366f1;
-      --primary-hover: #4f46e5;
       --success: #10b981;
       --warning: #f59e0b;
       --danger: #ef4444;
@@ -181,10 +180,20 @@
     .btn-purple { background: #7c3aed; }
     .btn-orange { background: #ea580c; }
     .btn-teal { background: #0d9488; }
+    .btn-warning { background: var(--warning); color: #0b0f19; }
     .btn-ghost {
       background: var(--card-2);
       border: 1px solid var(--border);
       color: var(--text);
+    }
+
+    .share-ready-box {
+      display: none;
+      margin-bottom: 8px;
+    }
+
+    .share-ready-box.open {
+      display: block;
     }
 
     .status-box {
@@ -405,7 +414,7 @@
   <div class="container">
     <header>
       <div class="brand">
-        <span class="brand-badge">STUDIO v6.0</span>
+        <span class="brand-badge">STUDIO v6.1</span>
         <h1>AI Agent Video Studio</h1>
       </div>
       <button type="button" class="btn-ghost" id="btnResetDraft" style="padding: 6px 10px; font-size: 11px;">🗑️ Reset Draft</button>
@@ -439,12 +448,19 @@
         <button type="button" class="btn-teal" id="btnShare">📤 Share</button>
       </div>
 
+      <!-- Instant Tap Share Button (Bypasses Chrome Async Gesture Timeout) -->
+      <div class="share-ready-box" id="shareReadyWrap">
+        <button type="button" class="btn-teal" id="btnShareNow" style="width: 100%; padding: 12px; border: 1px solid #5eead4;">
+          ✅ Video Siap! Ketuk untuk Bagikan Sekarang
+        </button>
+      </div>
+
       <div class="status-box" id="statusBox">
         Pilih tema, suara narator, lalu masukkan topik atau klik Saran Ide Tren Live.
       </div>
     </div>
 
-    <!-- PROMPT & CHANNEL IDENTITY CARD -->
+    <!-- STREAMLINED PROMPT CARD -->
     <div class="card">
       <div class="section-head">
         <span class="section-title">🤖 Perintah AI Agent</span>
@@ -494,37 +510,19 @@
         </div>
       </div>
 
-      <div class="grid-2">
-        <div>
-          <label for="sceneCountSelect">🎬 Jumlah Babak</label>
-          <select id="sceneCountSelect">
-            <option value="4" selected>4 Babak (±15-20 dtk)</option>
-            <option value="5">5 Babak (±20-25 dtk)</option>
-            <option value="6">6 Babak (±25-32 dtk)</option>
-            <option value="7">7 Babak (±32-38 dtk)</option>
-            <option value="8">8 Babak (±38-45 dtk)</option>
-          </select>
-        </div>
-        <div>
-          <label for="scenerySelect">🏞️ Latar Siluet</label>
-          <select id="scenerySelect">
-            <option value="auto">Otomatis (Sesuai Babak)</option>
-            <option value="park">Taman & Pepohonan</option>
-            <option value="city">Gedung Kota Malam</option>
-            <option value="forest">Hutan & Gunung</option>
-            <option value="room">Ruang Kerja Modern</option>
-            <option value="grid">Grid Futuristik</option>
-          </select>
-        </div>
-      </div>
-
       <div class="field-group">
-        <label for="hostInput">Mascot / Karakter Host Tetap (Opsional)</label>
-        <input type="text" id="hostInput" placeholder="Contoh: robot berkacamata bulat, kucing detektif bertopi..." />
+        <label for="sceneCountSelect">🎬 Jumlah Babak & Durasi</label>
+        <select id="sceneCountSelect">
+          <option value="4" selected>4 Babak (±15-20 detik)</option>
+          <option value="5">5 Babak (±20-25 detik)</option>
+          <option value="6">6 Babak (±25-32 detik)</option>
+          <option value="7">7 Babak (±32-38 detik)</option>
+          <option value="8">8 Babak (±38-45 detik)</option>
+        </select>
       </div>
 
       <button type="button" class="btn-primary" id="btnGenerate" style="width: 100%; margin-top: 12px; padding: 13px; font-size: 14px;">
-        ✨ Racik Video & Suara AI v6.0
+        ✨ Racik Video & Suara AI v6.1
       </button>
     </div>
 
@@ -532,7 +530,7 @@
     <div class="card" id="editorCard" style="display: none;">
       <div class="section-head">
         <span class="section-title">✏️ Editor Naskah & Callout Per Babak</span>
-        <button type="button" class="btn-warning" id="btnReVoice" style="padding: 6px 10px; font-size: 11.5px; color: #0b0f19;">
+        <button type="button" class="btn-warning" id="btnReVoice" style="padding: 6px 10px; font-size: 11.5px;">
           🎙️ Render Ulang Suara Saja
         </button>
       </div>
@@ -583,23 +581,18 @@
 
     <!-- FOOTER VERSION & SYNC INFO -->
     <footer class="app-footer" id="footerVersion">
-      <strong>AI Agent Studio v6.0</strong> • Kanvas Bersih 9:16 &amp; Tren Live • <span id="swStatusText">Memeriksa sinkronisasi...</span>
+      <strong>AI Agent Studio v6.1</strong> • Kanvas 9:16, Visual Berlapis &amp; Share Instan • <span id="swStatusText">Memeriksa sinkronisasi...</span>
     </footer>
   </div>
 
   <script>
-    const APP_VERSION = 'v6.0';
+    const APP_VERSION = 'v6.1';
     const swStatusText = document.getElementById('swStatusText');
 
-    // Register Service Worker & Verify Sync
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js')
         .then((reg) => {
-          if (reg.active) {
-            swStatusText.textContent = `Sinkron (${APP_VERSION})`;
-          } else {
-            swStatusText.textContent = `Memasang ${APP_VERSION}...`;
-          }
+          swStatusText.textContent = reg.active ? `Sinkron (${APP_VERSION})` : `Memasang ${APP_VERSION}...`;
         })
         .catch(() => {
           swStatusText.textContent = `Mode Web (${APP_VERSION})`;
@@ -608,7 +601,6 @@
       swStatusText.textContent = `Mode Web (${APP_VERSION})`;
     }
 
-    // Dynamic Date & Year Helpers
     const NOW = new Date();
     const CURRENT_YEAR = NOW.getFullYear();
     const CURRENT_MONTH_NAME = NOW.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
@@ -620,13 +612,12 @@
     const statusBox = document.getElementById('statusBox');
     const stageLabel = document.getElementById('stageLabel');
     const progressDots = document.getElementById('progressDots');
+    const shareReadyWrap = document.getElementById('shareReadyWrap');
 
     const topicInput = document.getElementById('topicInput');
     const themeSelect = document.getElementById('themeSelect');
     const voiceSelect = document.getElementById('voiceSelect');
     const sceneCountSelect = document.getElementById('sceneCountSelect');
-    const scenerySelect = document.getElementById('scenerySelect');
-    const hostInput = document.getElementById('hostInput');
 
     const ideaDrawer = document.getElementById('ideaDrawer');
     const ideaHeaderYear = document.getElementById('ideaHeaderYear');
@@ -653,6 +644,8 @@
     let currentProject = null;
     let sceneImages = [];
     let sceneAudioBuffers = [];
+    let lastRecordedBlob = null;
+    let lastRecordedDur = 0;
     let audioCtx = null;
     let isPlaying = false;
     let playAnimId = null;
@@ -662,50 +655,55 @@
     const THEME_CONFIG = {
       satire: {
         label: 'Komedi Satir',
-        bgTop: '#1e1b4b',
+        bgTop: '#241b54',
         bgBot: '#090d16',
         accent: '#facc15',
-        sceneryColor: 'rgba(15, 23, 42, 0.78)',
+        sceneryFill: '#171c3a',
+        sceneryRim: 'rgba(250, 204, 21, 0.25)',
         defaultVoice: 'Puck',
         defaultScenery: 'city',
         bgmType: 'satire'
       },
       mystery: {
         label: 'Misteri & Konspirasi',
-        bgTop: '#2e1065',
+        bgTop: '#36126b',
         bgBot: '#05070e',
         accent: '#f43f5e',
-        sceneryColor: 'rgba(9, 6, 20, 0.85)',
+        sceneryFill: '#180d30',
+        sceneryRim: 'rgba(244, 63, 94, 0.28)',
         defaultVoice: 'Charon',
         defaultScenery: 'forest',
         bgmType: 'mystery'
       },
       tech: {
         label: 'Fakta Tekno & AI',
-        bgTop: '#0c4a6e',
+        bgTop: '#0d4f73',
         bgBot: '#060a14',
         accent: '#38bdf8',
-        sceneryColor: 'rgba(7, 25, 42, 0.82)',
+        sceneryFill: '#0e253d',
+        sceneryRim: 'rgba(56, 189, 248, 0.30)',
         defaultVoice: 'Puck',
         defaultScenery: 'grid',
         bgmType: 'tech'
       },
       psych: {
         label: 'Psikologi & Refleksi',
-        bgTop: '#064e3b',
+        bgTop: '#085943',
         bgBot: '#060c0f',
         accent: '#34d399',
-        sceneryColor: 'rgba(6, 28, 24, 0.82)',
+        sceneryFill: '#0c2b26',
+        sceneryRim: 'rgba(52, 211, 153, 0.28)',
         defaultVoice: 'Kore',
         defaultScenery: 'park',
         bgmType: 'psych'
       },
       edu: {
         label: 'Edukasi & Anak',
-        bgTop: '#1d4ed8',
+        bgTop: '#1e54d8',
         bgBot: '#0f172a',
         accent: '#fbbf24',
-        sceneryColor: 'rgba(15, 35, 75, 0.75)',
+        sceneryFill: '#142c63',
+        sceneryRim: 'rgba(251, 191, 36, 0.30)',
         defaultVoice: 'Aoede',
         defaultScenery: 'park',
         bgmType: 'edu'
@@ -753,6 +751,12 @@
       statusBox.className = 'status-box' + (type ? ' ' + type : '');
     }
 
+    function invalidateRecordedVideo() {
+      lastRecordedBlob = null;
+      lastRecordedDur = 0;
+      shareReadyWrap.classList.remove('open');
+    }
+
     function loadSavedState() {
       ideaHeaderYear.textContent = `🔥 Ide Tren Live (${CURRENT_MONTH_NAME})`;
       try {
@@ -766,8 +770,6 @@
         if (p.theme) themeSelect.value = p.theme;
         if (p.voice) voiceSelect.value = p.voice;
         if (p.sceneCount) sceneCountSelect.value = p.sceneCount;
-        if (p.scenery) scenerySelect.value = p.scenery;
-        if (p.host !== undefined) hostInput.value = p.host;
         if (p.topic) topicInput.value = p.topic;
 
         const draft = JSON.parse(localStorage.getItem(LS_DRAFT) || 'null');
@@ -787,14 +789,12 @@
         theme: themeSelect.value,
         voice: voiceSelect.value,
         sceneCount: sceneCountSelect.value,
-        scenery: scenerySelect.value,
-        host: hostInput.value.trim(),
         topic: topicInput.value
       };
       localStorage.setItem(LS_PREFS, JSON.stringify(prefs));
     }
 
-    [themeSelect, voiceSelect, sceneCountSelect, scenerySelect, hostInput, topicInput].forEach((el) => {
+    [themeSelect, voiceSelect, sceneCountSelect, topicInput].forEach((el) => {
       el.addEventListener('change', savePrefs);
       el.addEventListener('input', savePrefs);
     });
@@ -812,6 +812,7 @@
 
     document.getElementById('btnResetDraft').addEventListener('click', () => {
       stopPlayback();
+      invalidateRecordedVideo();
       localStorage.removeItem(LS_DRAFT);
       currentProject = null;
       sceneImages = [];
@@ -821,6 +822,7 @@
       setStatus('🗑️ Draft lama dibersihkan. Siap membuat proyek baru.');
     });
 
+    // Live Trends Idea Drawer
     document.getElementById('btnToggleIdeas').addEventListener('click', () => {
       ideaDrawer.classList.toggle('open');
       if (ideaDrawer.classList.contains('open') && ideaList.children.length === 0) {
@@ -851,7 +853,7 @@
           topicInput.value = text;
           savePrefs();
           ideaDrawer.classList.remove('open');
-          setStatus('✅ Topik dipilih! Klik "Racik Video & Suara AI v6.0" untuk mulai.', 'ok');
+          setStatus('✅ Topik dipilih! Klik "Racik Video & Suara AI v6.1" untuk mulai.', 'ok');
         });
         ideaList.appendChild(div);
       });
@@ -946,25 +948,18 @@ Balas HANYA dalam format array JSON murni berisi 4 string, tanpa penjelasan lain
       throw lastErr || new Error('Gagal menghubungi Gemini API');
     }
 
-    function buildPromptV6(topic, sceneCount, selectedTheme, hostDesc, selectedScenery) {
+    // Sharpened v6.1 Prompt (Rich Layered Vector Visuals + Automatic Scenery)
+    function buildPromptV61(topic, sceneCount, selectedTheme) {
       const themeInstruction = selectedTheme === 'auto'
         ? 'Deteksi tema paling cocok dari topik (pilih salah satu: "satire", "mystery", "tech", "psych", atau "edu").'
         : `WAJIB gunakan tema "${selectedTheme}" (${THEME_CONFIG[selectedTheme].label}) secara konsisten dari awal hingga akhir.`;
 
-      const hostInstruction = hostDesc
-        ? `KARAKTER HOST TETAP: Setiap babak WAJIB menampilkan karakter utama yang sama persis yaitu "${hostDesc}". Pertahankan ciri fisik, warna, dan identitas karakter tersebut di semua babak, namun ubah ekspresi wajah, pose tangan, properti kecil di sekitarnya, serta sudut kamera (wide, medium, closeup) agar dinamis.`
-        : `KARAKTER VISUAL: Buat ilustrasi karakter vektor ikonik yang ekspresif dan relevan dengan isi tiap babak.`;
-
-      const sceneryInstruction = selectedScenery === 'auto'
-        ? 'Pilih scenery paling sesuai untuk tiap babak dari daftar: "park", "city", "forest", "room", atau "grid".'
-        : `Gunakan scenery "${selectedScenery}" pada semua babak.`;
-
-      return `Kamu adalah sutradara sekaligus penulis naskah video vertikal pendek (TikTok / Reels / YouTube Shorts) viral kelas atas.
+      return `Kamu adalah sutradara animasi vektor dan penulis naskah video vertikal pendek (TikTok / Reels / YouTube Shorts) viral kelas atas.
 Tanggal hari ini: ${TODAY_FULL_ID} (Tahun aktif: ${CURRENT_YEAR}).
 Topik pengguna: "${topic}"
 Jumlah babak: ${sceneCount} babak.
 
-ATURAN PENAJAMAN NASKAH (WAJIB DIPATUHI):
+ATURAN NASKAH & VISUAL (WAJIB DIPATUHI):
 1. ${themeInstruction}
 2. STRUKTUR ALUR KETAT (${sceneCount} Babak):
    - Babak 1 (act: "HOOK"): Buka dengan kalimat kontroversial, fakta mengejutkan, atau pertanyaan menohok di 3 detik pertama agar penonton berhenti scroll.
@@ -972,17 +967,22 @@ ATURAN PENAJAMAN NASKAH (WAJIB DIPATUHI):
    - Babak ${sceneCount - 1} (act: "CLIMAX"): Puncak fakta, plot twist, atau inti kebenaran yang paling menohok.
    - Babak ${sceneCount} (act: "PAYOFF & CTA"): Kesimpulan tajam + pancingan komentar spesifik yang relevan dengan topik.
 3. RITME TTS TANPA TEKS INSTRUKSI (ANTI-GESER):
-   - DILARANG KERAS menulis instruksi dalam tanda kurung atau simbol seperti (berbisik), [tertawa], (nada tinggi), *jeda*, atau nama pembicara di dalam teks "narration". Semua teks di "narration" akan dibacakan langsung oleh mesin suara!
-   - Kendalikan intonasi dan emosi suara HANYA lewat tanda baca ritmis (—, ..., !, ?) dan penulisan huruf KAPITAL pada 1–2 kata kunci penting di tiap babak.
-   - Panjang "narration" per babak WAJIB singkat dan padat: 10 sampai 16 kata per babak agar tempo cepat dan enak didengar.
+   - DILARANG KERAS menulis instruksi dalam tanda kurung atau simbol seperti (berbisik), [tertawa], (nada tinggi), *jeda*, atau nama pembicara di dalam teks "narration". Semua teks di "narration" dibacakan langsung oleh mesin suara!
+   - Kendalikan intonasi suara HANYA lewat tanda baca ritmis (—, ..., !, ?) dan huruf KAPITAL pada 1–2 kata kunci penting di tiap babak.
+   - Panjang "narration" per babak WAJIB singkat & padat: 10 sampai 16 kata per babak.
 4. ANGKA DIGIT & LENCANA CALLOUT:
-   - Semua angka, persentase, tahun, atau durasi WAJIB ditulis dalam angka digit (contoh: "80%", "3 detik", "${CURRENT_YEAR}", bukan "delapan puluh persen").
-   - Isi field "callout" dengan teks stempel visual singkat maksimal 2 kata/angka (contoh: "80%", "MITOS!", "WASPADA", "FAKTA #1", atau "" jika tidak perlu).
-5. ATURAN VISUAL SVG (BERSIH & RAPI):
-   - ${hostInstruction}
-   - ${sceneryInstruction}
-   - Field "svg" WAJIB berisi kode <svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">...</svg> lengkap dengan latar transparan (jangan buat kotak background penuh di dalam SVG).
-   - DILARANG menggunakan tag <text> di dalam SVG agar tidak bertabrakan dengan subtitle. Gunakan bentuk geometris bersih (<circle>, <rect>, <path>, <polygon>, <ellipse>) dengan warna cerah kontras.
+   - Semua angka, persentase, tahun, atau durasi WAJIB ditulis dalam angka digit (contoh: "80%", "3 detik", "${CURRENT_YEAR}").
+   - Isi field "callout" dengan stempel visual singkat maksimal 2 kata/angka (contoh: "80%", "MITOS!", "WASPADA", "FAKTA #1", atau "" jika tidak perlu).
+5. ATURAN ILUSTRASI SVG BERLAPIS & HIDUP (ANTI-MONOTON):
+   - DILARANG KERAS menggambar 1 lingkaran polos atau bentuk minimalis seadanya!
+   - Setiap babak WAJIB memiliki ilustrasi SVG vektor kaya detail (minimal 12 sampai 20 elemen SVG berlapis) yang berbeda komposisinya di setiap babak:
+     * Lapisan belakang: bingkai bercahaya, lingkaran orbit, atau pancaran cahaya (<defs><linearGradient> / <radialGradient>).
+     * Lapisan tengah: objek utama atau karakter ikonik ekspresif lengkap dengan detail mata, ekspresi, gestur tangan, perangkat gadget/otak/grafik/ikon topik yang nyata dan mudah dikenali.
+     * Lapisan depan: ikon melayang kecil (tanda seru, percikan cahaya, simbol data, gembok, koin, jam, dsb.) yang memperkaya cerita babak tersebut.
+   - Gunakan warna cerah neon/kontras tinggi agar menyala di atas latar gelap. Latar belakang SVG wajib transparan (jangan buat persegi penuh menutupi seluruh kanvas) dan JANGAN gunakan tag <text> di dalam SVG.
+6. LATAR & GERAK KAMERA OTOMATIS PER BABAK:
+   - Pilih "scenery" paling cocok untuk pemanis tiap babak dari: "city", "park", "forest", "room", atau "grid".
+   - Variasikan "camera" antar babak dari: "zoom-in", "zoom-out", "pan-left", "pan-right", atau "pulse".
 
 Balas HANYA dengan objek JSON valid sesuai skema berikut:
 {
@@ -996,8 +996,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       "headline": "JUDUL SINGKAT 2-3 KATA",
       "callout": "80%",
       "scenery": "city",
-      "camera": "medium",
-      "transition": "zoom-in",
+      "camera": "zoom-in",
       "narration": "Teks narasi siap baca tanpa tanda kurung dengan kata KAPITAL penekanan!",
       "svg": "<svg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'>...</svg>"
     }
@@ -1020,6 +1019,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       }
 
       stopPlayback();
+      invalidateRecordedVideo();
       const btnGen = document.getElementById('btnGenerate');
       btnGen.disabled = true;
 
@@ -1027,14 +1027,12 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         const sceneCount = parseInt(sceneCountSelect.value, 10) || 4;
         const selectedTheme = themeSelect.value;
         const selectedVoice = voiceSelect.value;
-        const selectedScenery = scenerySelect.value;
-        const hostDesc = hostInput.value.trim();
 
-        setStatus(`🧠 AI Agent sedang menulis naskah ${sceneCount} babak & merancang visual...`);
-        const promptText = buildPromptV6(topic, sceneCount, selectedTheme, hostDesc, selectedScenery);
+        setStatus(`🧠 AI Agent sedang meracik naskah ${sceneCount} babak & ilustrasi berlapis...`);
+        const promptText = buildPromptV61(topic, sceneCount, selectedTheme);
         const rawJson = await callGeminiText(apiKey, promptText, false, true);
 
-        const parsed = safeParseProjectJson(rawJson, selectedTheme, selectedScenery);
+        const parsed = safeParseProjectJson(rawJson, selectedTheme);
         const activeThemeKey = selectedTheme !== 'auto' ? selectedTheme : (THEME_CONFIG[parsed.theme] ? parsed.theme : 'tech');
         const activeVoice = selectedVoice !== 'auto' ? selectedVoice : THEME_CONFIG[activeThemeKey].defaultVoice;
 
@@ -1042,7 +1040,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         parsed.voice = activeVoice;
         parsed.fullCaption = `${parsed.title}\n\n${parsed.description}\n\n${parsed.hashtags}`;
 
-        setStatus('🎨 Merender ilustrasi vektor karakter & lapisan siluet...');
+        setStatus('🎨 Merender ilustrasi vektor berlapis & latar otomatis...');
         sceneImages = await Promise.all(parsed.scenes.map((sc) => svgToImage(sc.svg)));
 
         setStatus(`🎙️ Merekam suara narator (${activeVoice}) & menyinkronkan ${parsed.scenes.length} babak...`);
@@ -1052,9 +1050,9 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         saveDraftProject(parsed);
         renderSceneEditor(parsed);
         updateProgressDots(parsed.scenes.length, 0);
-        renderSceneFrame(0, 0);
+        renderSceneFrame(0, 0.25);
 
-        setStatus(`✅ Selesai! ${parsed.scenes.length} babak siap diputar, diedit, atau dikirim ke Webhook.`, 'ok');
+        setStatus(`✅ Selesai! ${parsed.scenes.length} babak siap diputar, diedit, atau dibagikan.`, 'ok');
       } catch (err) {
         console.error(err);
         setStatus(`❌ Gagal meracik: ${err.message}`, 'err');
@@ -1072,6 +1070,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       }
 
       stopPlayback();
+      invalidateRecordedVideo();
       const btnRe = document.getElementById('btnReVoice');
       btnRe.disabled = true;
 
@@ -1093,7 +1092,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         sceneAudioBuffers = await generateAndSliceTTS(apiKey, currentProject.scenes, activeVoice);
 
         saveDraftProject(currentProject);
-        renderSceneFrame(0, 0);
+        renderSceneFrame(0, 0.25);
         setStatus('✅ Suara narator berhasil diperbarui tanpa mengulang gambar!', 'ok');
       } catch (err) {
         setStatus(`❌ Gagal render ulang suara: ${err.message}`, 'err');
@@ -1102,7 +1101,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       }
     });
 
-    function safeParseProjectJson(rawText, selectedTheme, selectedScenery) {
+    function safeParseProjectJson(rawText, selectedTheme) {
       let cleaned = rawText.trim();
       const jsonBlock = cleaned.match(/\{[\s\S]*\}/);
       if (jsonBlock) cleaned = jsonBlock[0];
@@ -1116,6 +1115,9 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       data.description = (data.description || 'Bagaimana pendapatmu? Tulis di kolom komentar!').trim();
       data.hashtags = (data.hashtags || `#shorts #reels #fyp #edukasi #konten${CURRENT_YEAR}`).trim();
 
+      const cameras = ['zoom-in', 'pan-left', 'zoom-out', 'pan-right', 'pulse'];
+      const sceneries = ['city', 'grid', 'room', 'park', 'forest'];
+
       data.scenes = data.scenes.map((sc, i) => {
         const cleanNarration = (sc.narration || sc.subtitle || 'Simak fakta menarik berikut ini!')
           .replace(/\([^)]*\)/g, '')
@@ -1127,33 +1129,49 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
           act: (sc.act || (i === 0 ? 'HOOK' : i === data.scenes.length - 1 ? 'PAYOFF & CTA' : 'BUILD-UP')).toUpperCase(),
           headline: (sc.headline || `BABAK ${i + 1}`).toUpperCase(),
           callout: (sc.callout || '').trim().slice(0, 14),
-          scenery: selectedScenery !== 'auto' ? selectedScenery : (sc.scenery || 'city'),
-          camera: sc.camera || 'medium',
-          transition: sc.transition || 'zoom-in',
+          scenery: sc.scenery || sceneries[i % sceneries.length],
+          camera: sc.camera || cameras[i % cameras.length],
           narration: cleanNarration,
-          svg: sc.svg || defaultFallbackSvg()
+          svg: sc.svg || defaultRichSvg(i)
         };
       });
 
       return data;
     }
 
-    function defaultFallbackSvg() {
+    function defaultRichSvg(seed = 0) {
+      const colors = ['#38bdf8', '#facc15', '#f43f5e', '#34d399', '#a855f7'];
+      const c1 = colors[seed % colors.length];
+      const c2 = colors[(seed + 1) % colors.length];
       return `<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="200" cy="190" r="110" fill="#6366f1"/>
-        <circle cx="162" cy="175" r="20" fill="#ffffff"/>
-        <circle cx="238" cy="175" r="20" fill="#ffffff"/>
-        <circle cx="166" cy="175" r="9" fill="#0f172a"/>
-        <circle cx="242" cy="175" r="9" fill="#0f172a"/>
-        <path d="M 160 230 Q 200 265 240 230" stroke="#facc15" stroke-width="12" fill="none" stroke-linecap="round"/>
+        <defs>
+          <linearGradient id="gMain" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${c1}"/>
+            <stop offset="100%" stop-color="#4f46e5"/>
+          </linearGradient>
+        </defs>
+        <circle cx="200" cy="200" r="145" fill="none" stroke="${c1}" stroke-width="4" stroke-dasharray="18 12" opacity="0.6"/>
+        <rect x="95" y="105" width="210" height="190" rx="44" fill="url(#gMain)" stroke="#ffffff" stroke-width="5"/>
+        <rect x="122" y="135" width="156" height="75" rx="20" fill="#0f172a"/>
+        <circle cx="162" cy="172" r="16" fill="${c2}"/>
+        <circle cx="238" cy="172" r="16" fill="${c2}"/>
+        <circle cx="167" cy="167" r="5" fill="#ffffff"/>
+        <circle cx="243" cy="167" r="5" fill="#ffffff"/>
+        <path d="M 155 245 Q 200 278 245 245" stroke="#ffffff" stroke-width="10" fill="none" stroke-linecap="round"/>
+        <rect x="175" y="65" width="50" height="28" rx="10" fill="${c2}"/>
+        <circle cx="200" cy="52" r="14" fill="#ffffff"/>
+        <polygon points="325,95 333,115 355,115 337,128 344,148 325,136 306,148 313,128 295,115 317,115" fill="${c2}"/>
       </svg>`;
     }
 
     function svgToImage(svgString) {
       return new Promise((resolve) => {
         let safeSvg = (svgString || '').trim();
+        // Remove any accidental <text> tags inside SVG so subtitles remain clean
+        safeSvg = safeSvg.replace(/<text[\s\S]*?<\/text>/gi, '');
+
         if (!safeSvg.startsWith('<svg')) {
-          safeSvg = defaultFallbackSvg();
+          safeSvg = defaultRichSvg(0);
         }
         if (!safeSvg.includes('xmlns=')) {
           safeSvg = safeSvg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
@@ -1169,7 +1187,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         };
         img.onerror = () => {
           URL.revokeObjectURL(url);
-          const fbBlob = new Blob([defaultFallbackSvg()], { type: 'image/svg+xml;charset=utf-8' });
+          const fbBlob = new Blob([defaultRichSvg(1)], { type: 'image/svg+xml;charset=utf-8' });
           const fbUrl = URL.createObjectURL(fbBlob);
           const fbImg = new Image();
           fbImg.onload = () => {
@@ -1416,6 +1434,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         editorList.appendChild(div);
       });
 
+      editorList.oninput = () => invalidateRecordedVideo();
       captionPreview.textContent = project.fullCaption || `${project.title}\n\n${project.description}\n\n${project.hashtags}`;
     }
 
@@ -1439,7 +1458,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       renderSceneEditor(draft);
       updateProgressDots(draft.scenes.length, 0);
       sceneImages = await Promise.all(draft.scenes.map((sc) => svgToImage(sc.svg)));
-      renderSceneFrame(0, 0);
+      renderSceneFrame(0, 0.25);
       setStatus(`📂 Draft terakhir dipulihkan (${draft.scenes.length} babak). Tekan Putar untuk langsung memproses suara & memutar.`);
     }
 
@@ -1455,14 +1474,16 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       }
     }
 
+    // ==================== CANVAS 4-LAYER RENDERER ====================
     function drawIdleScreen() {
+      const cfg = THEME_CONFIG.tech;
       const grad = ctx.createLinearGradient(0, 0, 0, 1920);
-      grad.addColorStop(0, '#1e1b4b');
-      grad.addColorStop(1, '#090d16');
+      grad.addColorStop(0, cfg.bgTop);
+      grad.addColorStop(1, cfg.bgBot);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1080, 1920);
 
-      drawSceneryLayer('city', 'rgba(15, 23, 42, 0.85)', 0.2);
+      drawSceneryLayer('city', cfg, 0.25);
 
       ctx.fillStyle = '#38bdf8';
       ctx.font = '800 34px sans-serif';
@@ -1475,7 +1496,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 
       ctx.fillStyle = '#94a3b8';
       ctx.font = '500 32px sans-serif';
-      ctx.fillText('Siluet Parallax • Callout Stempel • Editor Babak', 540, 935);
+      ctx.fillText('Visual Berlapis • Latar Otomatis • Share Instan', 540, 935);
     }
 
     function renderSceneFrame(sceneIdx, progress01) {
@@ -1483,25 +1504,29 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       const sc = currentProject.scenes[sceneIdx];
       const themeCfg = THEME_CONFIG[currentProject.theme] || THEME_CONFIG.tech;
 
+      // 1. Background Gradient
       const grad = ctx.createLinearGradient(0, 0, 0, 1920);
       grad.addColorStop(0, themeCfg.bgTop);
-      grad.addColorStop(0.65, '#0b1120');
+      grad.addColorStop(0.55, '#0c1324');
       grad.addColorStop(1, themeCfg.bgBot);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1080, 1920);
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-      for (let p = 0; p < 18; p++) {
+      // Floating Glowing Particles
+      for (let p = 0; p < 22; p++) {
         const px = ((p * 197 + sceneIdx * 83) % 1000) + 40;
-        const py = ((p * 271 - progress01 * 140 + 1920) % 1750) + 80;
+        const py = ((p * 271 - progress01 * 180 + 1920) % 1750) + 80;
         const pr = (p % 3) * 2.5 + 2.5;
+        ctx.fillStyle = p % 4 === 0 ? themeCfg.sceneryRim : 'rgba(255, 255, 255, 0.12)';
         ctx.beginPath();
         ctx.arc(px, py, pr, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      drawSceneryLayer(sc.scenery || themeCfg.defaultScenery, themeCfg.sceneryColor, progress01);
+      // 2. Automatic Parallax Environmental Sweetener (With Luminous Rim Lighting)
+      drawSceneryLayer(sc.scenery || themeCfg.defaultScenery, themeCfg, progress01);
 
+      // 3. Top Act Badge & Scene Headline
       ctx.save();
       ctx.textAlign = 'center';
       ctx.fillStyle = themeCfg.accent;
@@ -1510,91 +1535,146 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 54px sans-serif';
-      ctx.shadowColor = 'rgba(0,0,0,0.65)';
-      ctx.shadowBlur = 14;
+      ctx.shadowColor = 'rgba(0,0,0,0.7)';
+      ctx.shadowBlur = 16;
       ctx.fillText(sc.headline, 540, 285);
       ctx.restore();
+
+      // 4. Center Stage: Kinetic Orbital Rings + Dynamic Camera Motion + Layered SVG
+      drawKineticStage(sceneIdx, progress01, themeCfg);
 
       const img = sceneImages[sceneIdx];
       if (img) {
         ctx.save();
-        const entrance = Math.min(1, progress01 * 5);
+        const entrance = Math.min(1, progress01 * 5.5);
         const ease = 1 - Math.pow(1 - entrance, 3);
         const bob = Math.sin(progress01 * Math.PI * 4) * 14;
-        const camScale = sc.camera === 'closeup' ? 1.14 : sc.camera === 'wide' ? 0.88 : 1.0;
-        const scale = (0.85 + 0.15 * ease) * camScale;
 
-        const baseSize = 680;
+        // Active Camera Motion (Zoom-in, Zoom-out, Pan-left, Pan-right, Pulse)
+        let camScale = 1.0;
+        let panX = 0;
+        if (sc.camera === 'zoom-in') {
+          camScale = 0.94 + progress01 * 0.18;
+        } else if (sc.camera === 'zoom-out') {
+          camScale = 1.14 - progress01 * 0.16;
+        } else if (sc.camera === 'pan-left') {
+          panX = 36 - progress01 * 72;
+        } else if (sc.camera === 'pan-right') {
+          panX = -36 + progress01 * 72;
+        } else if (sc.camera === 'pulse') {
+          camScale = 1.0 + Math.sin(progress01 * Math.PI * 3) * 0.06;
+        }
+
+        const scale = (0.82 + 0.18 * ease) * camScale;
+        const baseSize = 700;
         const drawSize = baseSize * scale;
-        const offsetY = (1 - ease) * 60 + bob;
-
-        const glow = ctx.createRadialGradient(540, 820, 40, 540, 820, 380);
-        glow.addColorStop(0, 'rgba(99, 102, 241, 0.25)');
-        glow.addColorStop(1, 'rgba(99, 102, 241, 0)');
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(540, 820, 380, 0, Math.PI * 2);
-        ctx.fill();
+        const offsetY = (1 - ease) * 55 + bob;
 
         ctx.globalAlpha = ease;
         ctx.drawImage(
           img,
-          540 - drawSize / 2,
-          810 - drawSize / 2 + offsetY,
+          540 - drawSize / 2 + panX,
+          805 - drawSize / 2 + offsetY,
           drawSize,
           drawSize
         );
         ctx.restore();
       }
 
+      // 5. Dynamic Callout Stamp Badge
       if (sc.callout) {
         drawCalloutBadge(sc.callout, progress01, themeCfg.accent);
       }
 
+      // 6. Bottom Subtitles with Keyword Highlighting
       drawHighlightedSubtitles(sc.narration, progress01);
     }
 
-    function drawSceneryLayer(type, color, progress) {
+    function drawKineticStage(sceneIdx, progress01, themeCfg) {
+      ctx.save();
+      ctx.translate(540, 805);
+
+      // Soft Radial Backdrop Glow
+      const glow = ctx.createRadialGradient(0, 0, 50, 0, 0, 410);
+      glow.addColorStop(0, themeCfg.sceneryRim);
+      glow.addColorStop(0.6, 'rgba(99, 102, 241, 0.12)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 410, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating Outer Dashed Orbit Ring
+      ctx.save();
+      ctx.rotate(progress01 * Math.PI * 0.6 + sceneIdx);
+      ctx.strokeStyle = themeCfg.sceneryRim;
+      ctx.lineWidth = 4;
+      ctx.setLineDash([28, 22]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 345, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Counter-Rotating Inner Ring
+      ctx.save();
+      ctx.rotate(-progress01 * Math.PI * 0.4);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([12, 18]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 290, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawSceneryLayer(type, themeCfg, progress) {
       ctx.save();
       const shift = (progress - 0.5) * 90;
-      ctx.fillStyle = color;
+      ctx.fillStyle = themeCfg.sceneryFill;
+      ctx.strokeStyle = themeCfg.sceneryRim;
+      ctx.lineWidth = 3;
 
       if (type === 'park') {
         ctx.beginPath();
-        ctx.moveTo(-100, 1480);
-        ctx.quadraticCurveTo(320 + shift, 1340, 680 + shift, 1450);
-        ctx.quadraticCurveTo(920 + shift, 1510, 1200, 1410);
+        ctx.moveTo(-100, 1440);
+        ctx.quadraticCurveTo(320 + shift, 1290, 680 + shift, 1410);
+        ctx.quadraticCurveTo(920 + shift, 1480, 1200, 1370);
         ctx.lineTo(1200, 1920);
         ctx.lineTo(-100, 1920);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
 
-        const trees = [160 + shift * 1.2, 890 + shift * 1.2];
+        const trees = [155 + shift * 1.2, 910 + shift * 1.2];
         trees.forEach((tx) => {
-          ctx.fillRect(tx - 12, 1240, 24, 210);
+          ctx.fillRect(tx - 12, 1190, 24, 220);
           ctx.beginPath();
-          ctx.arc(tx, 1200, 85, 0, Math.PI * 2);
-          ctx.arc(tx - 55, 1240, 62, 0, Math.PI * 2);
-          ctx.arc(tx + 55, 1240, 62, 0, Math.PI * 2);
+          ctx.arc(tx, 1145, 88, 0, Math.PI * 2);
+          ctx.arc(tx - 58, 1190, 64, 0, Math.PI * 2);
+          ctx.arc(tx + 58, 1190, 64, 0, Math.PI * 2);
           ctx.fill();
+          ctx.stroke();
         });
       } else if (type === 'city') {
         const buildings = [
-          { x: -40, w: 170, h: 520 },
-          { x: 140, w: 140, h: 680 },
-          { x: 295, w: 190, h: 460 },
-          { x: 500, w: 150, h: 740 },
-          { x: 665, w: 185, h: 560 },
-          { x: 865, w: 240, h: 640 }
+          { x: -30, w: 165, h: 560 },
+          { x: 150, w: 135, h: 720 },
+          { x: 300, w: 185, h: 500 },
+          { x: 500, w: 150, h: 780 },
+          { x: 665, w: 180, h: 600 },
+          { x: 860, w: 240, h: 680 }
         ];
         buildings.forEach((b, idx) => {
           const bx = b.x + shift * (idx % 2 === 0 ? 0.8 : 1.2);
           const by = 1920 - b.h;
-          ctx.fillStyle = color;
+          ctx.fillStyle = themeCfg.sceneryFill;
           ctx.fillRect(bx, by, b.w, b.h);
+          ctx.strokeRect(bx, by, b.w, b.h);
 
-          ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
-          for (let wy = by + 35; wy < 1620; wy += 55) {
+          ctx.fillStyle = themeCfg.sceneryRim;
+          for (let wy = by + 35; wy < 1580; wy += 58) {
             for (let wx = bx + 22; wx < bx + b.w - 30; wx += 42) {
               if ((wx + wy) % 3 === 0) {
                 ctx.fillRect(wx, wy, 18, 26);
@@ -1604,34 +1684,43 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         });
       } else if (type === 'forest') {
         ctx.beginPath();
-        ctx.moveTo(-100, 1520);
-        ctx.lineTo(260 + shift * 0.5, 1180);
-        ctx.lineTo(580 + shift * 0.5, 1460);
-        ctx.lineTo(860 + shift * 0.5, 1140);
-        ctx.lineTo(1200, 1500);
+        ctx.moveTo(-100, 1490);
+        ctx.lineTo(260 + shift * 0.5, 1130);
+        ctx.lineTo(580 + shift * 0.5, 1420);
+        ctx.lineTo(860 + shift * 0.5, 1090);
+        ctx.lineTo(1200, 1460);
         ctx.lineTo(1200, 1920);
         ctx.lineTo(-100, 1920);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
 
         for (let i = 0; i < 7; i++) {
           const px = i * 190 + shift * 1.3;
           ctx.beginPath();
-          ctx.moveTo(px, 1280);
-          ctx.lineTo(px - 75, 1520);
-          ctx.lineTo(px + 75, 1520);
+          ctx.moveTo(px, 1240);
+          ctx.lineTo(px - 75, 1490);
+          ctx.lineTo(px + 75, 1490);
           ctx.closePath();
           ctx.fill();
         }
       } else if (type === 'room') {
-        ctx.fillRect(0, 1460, 1080, 460);
-        ctx.fillRect(360 + shift * 0.7, 1250, 360, 180);
-        ctx.fillRect(515 + shift * 0.7, 1430, 50, 40);
-        ctx.fillRect(40 + shift * 0.5, 1120, 180, 340);
+        // Stylized studio window + desk silhouette with rim glow
+        ctx.strokeRect(110 + shift * 0.4, 980, 260, 320);
+        ctx.beginPath();
+        ctx.moveTo(240 + shift * 0.4, 980);
+        ctx.lineTo(240 + shift * 0.4, 1300);
+        ctx.moveTo(110 + shift * 0.4, 1140);
+        ctx.lineTo(370 + shift * 0.4, 1140);
+        ctx.stroke();
+
+        ctx.fillRect(0, 1440, 1080, 480);
+        ctx.fillRect(620 + shift * 0.7, 1210, 340, 195);
+        ctx.strokeRect(620 + shift * 0.7, 1210, 340, 195);
+        ctx.fillRect(765 + shift * 0.7, 1405, 50, 35);
       } else {
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
-        ctx.lineWidth = 3;
-        for (let y = 1280; y <= 1920; y += 70) {
+        // Luminous Cyber Grid
+        for (let y = 1240; y <= 1920; y += 72) {
           ctx.beginPath();
           ctx.moveTo(0, y);
           ctx.lineTo(1080, y);
@@ -1639,7 +1728,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         }
         for (let x = -300; x <= 1380; x += 120) {
           ctx.beginPath();
-          ctx.moveTo(540 + (x - 540) * 0.35 + shift, 1280);
+          ctx.moveTo(540 + (x - 540) * 0.35 + shift, 1240);
           ctx.lineTo(x + shift * 1.5, 1920);
           ctx.stroke();
         }
@@ -1707,7 +1796,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         let cursorX = 540 - totalLineW / 2;
         const y = startY + lineIdx * 82;
 
-        ctx.fillStyle = 'rgba(6, 9, 17, 0.78)';
+        ctx.fillStyle = 'rgba(6, 9, 17, 0.82)';
         roundRect(ctx, cursorX - 24, y - 34, totalLineW + 48, 68, 18);
         ctx.fill();
 
@@ -1753,6 +1842,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         .replace(/"/g, '&quot;');
     }
 
+    // ==================== PLAYBACK & REAL-TIME RECORDING ====================
     function stopPlayback() {
       isPlaying = false;
       if (playAnimId) {
@@ -1798,7 +1888,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       stopPlayback();
       if (currentProject) {
         updateProgressDots(currentProject.scenes.length, 0);
-        renderSceneFrame(0, 0);
+        renderSceneFrame(0, 0.25);
       }
       setStatus('⏹ Pemutaran dihentikan.');
     });
@@ -1867,6 +1957,8 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
           const blobType = recorder.mimeType || 'video/mp4';
           const videoBlob = new Blob(recordedChunks, { type: blobType });
           const totalDurSec = Math.round(totalEndTime - startTime);
+          lastRecordedBlob = videoBlob;
+          lastRecordedDur = totalDurSec;
           if (onRecordComplete) onRecordComplete(videoBlob, totalDurSec);
         };
 
@@ -1913,6 +2005,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       playAnimId = requestAnimationFrame(tick);
     }
 
+    // Download MP4
     document.getElementById('btnDownload').addEventListener('click', async () => {
       if (!currentProject) {
         setStatus('⚠️ Buat video terlebih dahulu sebelum mengunduh.', 'err');
@@ -1922,8 +2015,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       const ready = await ensureAudioReady();
       if (!ready) return;
 
-      setStatus('🔴 Merekam video 1080x1920 secara real-time... Jangan kunci layar HP.');
-      playTimeline(true, (videoBlob) => {
+      const triggerSave = (videoBlob) => {
         const fileName = `ai-studio-${currentProject.theme}-${Date.now()}.mp4`;
         const url = URL.createObjectURL(videoBlob);
         const a = document.createElement('a');
@@ -1935,8 +2027,48 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         setTimeout(() => URL.revokeObjectURL(url), 5000);
         const sizeMb = (videoBlob.size / (1024 * 1024)).toFixed(2);
         setStatus(`✅ Video berhasil diunduh (${sizeMb} MB): ${fileName}`, 'ok');
-      });
+      };
+
+      if (lastRecordedBlob) {
+        triggerSave(lastRecordedBlob);
+        return;
+      }
+
+      setStatus('🔴 Merekam video 1080x1920 secara real-time... Jangan kunci layar HP.');
+      playTimeline(true, triggerSave);
     });
+
+    // Native Share Helper (Instant User Gesture Safe)
+    async function executeNativeShare(videoBlob) {
+      const fileName = `ai-studio-${currentProject.theme}-${Date.now()}.mp4`;
+      const file = new File([videoBlob], fileName, { type: 'video/mp4' });
+      try {
+        await navigator.clipboard.writeText(currentProject.fullCaption);
+      } catch (_) {}
+
+      if (!navigator.canShare || !navigator.canShare({ files: [file] })) {
+        setStatus('⚠️ Browser ini tidak mendukung Share file langsung. Gunakan Download MP4.', 'err');
+        return;
+      }
+
+      try {
+        await navigator.share({
+          files: [file],
+          title: currentProject.title,
+          text: currentProject.fullCaption
+        });
+        shareReadyWrap.classList.remove('open');
+        setStatus('✅ Video & caption berhasil dibagikan!', 'ok');
+      } catch (err) {
+        if (err.name === 'NotAllowedError') {
+          // Gesture timeout: show instant tap button
+          shareReadyWrap.classList.add('open');
+          setStatus('📲 Ketuk tombol hijau "Video Siap! Ketuk untuk Bagikan Sekarang" di atas.', 'ok');
+        } else {
+          setStatus('ℹ️ Menu berbagi ditutup.');
+        }
+      }
+    }
 
     document.getElementById('btnShare').addEventListener('click', async () => {
       if (!currentProject) {
@@ -1944,34 +2076,29 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         return;
       }
       stopPlayback();
+
+      // If already recorded, open Android Share Sheet immediately within 0ms user gesture
+      if (lastRecordedBlob) {
+        await executeNativeShare(lastRecordedBlob);
+        return;
+      }
+
       const ready = await ensureAudioReady();
       if (!ready) return;
 
-      setStatus('🔴 Merekam video untuk dibagikan ke aplikasi sosial media...');
-      playTimeline(true, async (videoBlob) => {
-        const fileName = `ai-studio-${Date.now()}.mp4`;
-        const file = new File([videoBlob], fileName, { type: 'video/mp4' });
-        try {
-          await navigator.clipboard.writeText(currentProject.fullCaption);
-        } catch (_) {}
-
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({
-              files: [file],
-              title: currentProject.title,
-              text: currentProject.fullCaption
-            });
-            setStatus('✅ Video & caption dibagikan!', 'ok');
-          } catch (err) {
-            setStatus('ℹ️ Berbagi dibatalkan.');
-          }
-        } else {
-          setStatus('⚠️ Browser ini tidak mendukung Share file langsung. Gunakan Download MP4.', 'err');
-        }
+      setStatus('🔴 Merekam video terlebih dahulu sebelum membuka menu Share...');
+      playTimeline(true, (videoBlob) => {
+        shareReadyWrap.classList.add('open');
+        setStatus('✅ Rekaman selesai! Ketuk tombol "Video Siap! Ketuk untuk Bagikan Sekarang" di atas.', 'ok');
       });
     });
 
+    document.getElementById('btnShareNow').addEventListener('click', async () => {
+      if (!lastRecordedBlob || !currentProject) return;
+      await executeNativeShare(lastRecordedBlob);
+    });
+
+    // Cloudinary Upload + Make.com Webhook Auto-Post Bridge
     document.getElementById('btnWebhook').addEventListener('click', async () => {
       if (!currentProject) {
         setStatus('⚠️ Buat video terlebih dahulu sebelum mengirim Webhook.', 'err');
@@ -1991,8 +2118,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       const ready = await ensureAudioReady();
       if (!ready) return;
 
-      setStatus('🔴 Merekam video... Mohon tunggu hingga proses selesai.');
-      playTimeline(true, async (videoBlob, durationSec) => {
+      const sendToCloudAndWebhook = async (videoBlob, durationSec) => {
         try {
           const sizeMb = Number((videoBlob.size / (1024 * 1024)).toFixed(2));
           const fileName = `ai-agent-${currentProject.theme}-${Date.now()}.mp4`;
@@ -2041,7 +2167,15 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         } catch (err) {
           setStatus(`❌ Gagal Auto-Post: ${err.message}`, 'err');
         }
-      });
+      };
+
+      if (lastRecordedBlob) {
+        await sendToCloudAndWebhook(lastRecordedBlob, lastRecordedDur);
+        return;
+      }
+
+      setStatus('🔴 Merekam video... Mohon tunggu hingga proses selesai.');
+      playTimeline(true, sendToCloudAndWebhook);
     });
 
     loadSavedState();
