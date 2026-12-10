@@ -1,15 +1,25 @@
 {
-  "name": "AI Agent Studio v6.0.1",
+  "name": "AI Agent Video Studio v6.0",
   "short_name": "AI Studio",
+  "description": "AI Agent Video Studio v6.0 - Kanvas Bersih 9:16, Siluet Parallax, Callout & Editor Babak",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#07090e",
-  "theme_color": "#07090e",
+  "orientation": "portrait",
+  "background_color": "#0b0f19",
+  "theme_color": "#0b0f19",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%231d4ed8'/%3E%3Cpolygon points='74,56 138,96 74,136' fill='%23ffffff'/%3E%3C/svg%3E",
+      "src": "./icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml"
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
