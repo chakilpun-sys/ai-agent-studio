@@ -35,7 +35,7 @@
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       line-height: 1.45;
-      padding-bottom: 48px;
+      padding-bottom: 36px;
     }
 
     .container {
@@ -261,7 +261,6 @@
       margin-top: 9px;
     }
 
-    /* Saran Ide Drawer */
     .idea-drawer {
       display: none;
       margin-top: 10px;
@@ -315,7 +314,6 @@
       border-color: var(--accent);
     }
 
-    /* Scene Script Editor */
     .editor-list {
       display: flex;
       flex-direction: column;
@@ -388,6 +386,18 @@
       color: #cbd5e1;
       white-space: pre-wrap;
       margin-top: 8px;
+    }
+
+    .app-footer {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--muted);
+      padding: 8px 4px 4px;
+      opacity: 0.85;
+    }
+
+    .app-footer strong {
+      color: var(--accent);
     }
   </style>
 </head>
@@ -570,15 +580,35 @@
         </button>
       </details>
     </div>
+
+    <!-- FOOTER VERSION & SYNC INFO -->
+    <footer class="app-footer" id="footerVersion">
+      <strong>AI Agent Studio v6.0</strong> • Kanvas Bersih 9:16 &amp; Tren Live • <span id="swStatusText">Memeriksa sinkronisasi...</span>
+    </footer>
   </div>
 
   <script>
-    // Register Service Worker
+    const APP_VERSION = 'v6.0';
+    const swStatusText = document.getElementById('swStatusText');
+
+    // Register Service Worker & Verify Sync
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js')
+        .then((reg) => {
+          if (reg.active) {
+            swStatusText.textContent = `Sinkron (${APP_VERSION})`;
+          } else {
+            swStatusText.textContent = `Memasang ${APP_VERSION}...`;
+          }
+        })
+        .catch(() => {
+          swStatusText.textContent = `Mode Web (${APP_VERSION})`;
+        });
+    } else {
+      swStatusText.textContent = `Mode Web (${APP_VERSION})`;
     }
 
-    // Dynamic Date & Year Helpers (Never Stale)
+    // Dynamic Date & Year Helpers
     const NOW = new Date();
     const CURRENT_YEAR = NOW.getFullYear();
     const CURRENT_MONTH_NAME = NOW.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
@@ -629,7 +659,6 @@
     let activeSources = [];
     let currentSceneIdx = 0;
 
-    // Theme Palettes & Mood Mapping
     const THEME_CONFIG = {
       satire: {
         label: 'Komedi Satir',
@@ -683,7 +712,6 @@
       }
     };
 
-    // Dynamic Fallback Ideas (Auto-updates year from system clock)
     function getFallbackIdeas(niche) {
       const pool = {
         all: [
@@ -725,7 +753,6 @@
       statusBox.className = 'status-box' + (type ? ' ' + type : '');
     }
 
-    // Load Settings & Preferences
     function loadSavedState() {
       ideaHeaderYear.textContent = `🔥 Ide Tren Live (${CURRENT_MONTH_NAME})`;
       try {
@@ -794,7 +821,6 @@
       setStatus('🗑️ Draft lama dibersihkan. Siap membuat proyek baru.');
     });
 
-    // Live Trends Idea Drawer Logic
     document.getElementById('btnToggleIdeas').addEventListener('click', () => {
       ideaDrawer.classList.toggle('open');
       if (ideaDrawer.classList.contains('open') && ideaList.children.length === 0) {
@@ -879,7 +905,6 @@ Balas HANYA dalam format array JSON murni berisi 4 string, tanpa penjelasan lain
       }
     }
 
-    // Core Gemini API Helper (with automatic model fallback)
     async function callGeminiText(apiKey, promptText, useGoogleSearch = false, forceJson = false) {
       const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
       let lastErr = null;
@@ -921,7 +946,6 @@ Balas HANYA dalam format array JSON murni berisi 4 string, tanpa penjelasan lain
       throw lastErr || new Error('Gagal menghubungi Gemini API');
     }
 
-    // Sharpened v6.0 System Prompt Builder
     function buildPromptV6(topic, sceneCount, selectedTheme, hostDesc, selectedScenery) {
       const themeInstruction = selectedTheme === 'auto'
         ? 'Deteksi tema paling cocok dari topik (pilih salah satu: "satire", "mystery", "tech", "psych", atau "edu").'
@@ -981,7 +1005,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 }`;
     }
 
-    // Generate Full Video & Voice
     document.getElementById('btnGenerate').addEventListener('click', async () => {
       const topic = topicInput.value.trim();
       const apiKey = apiKeyInput.value.trim();
@@ -1040,7 +1063,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       }
     });
 
-    // Re-Render Voice Only (After Editing Script / Callout)
     document.getElementById('btnReVoice').addEventListener('click', async () => {
       if (!currentProject) return;
       const apiKey = apiKeyInput.value.trim();
@@ -1171,7 +1193,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       return audioCtx;
     }
 
-    // Generate Single Combined TTS & Slice Accurately by Scene Pauses
     async function generateAndSliceTTS(apiKey, scenes, voiceName) {
       const ctxAudio = getAudioContext();
       const combinedScript = scenes.map((s) => s.narration).join('\n\n... \n\n');
@@ -1239,7 +1260,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       return audioBuffer;
     }
 
-    // Intelligent Silence-Valley Slicer for 100% Scene-Audio Sync
     function sliceAudioByScenes(fullBuffer, scenes, ctxAudio) {
       const n = scenes.length;
       const sr = fullBuffer.sampleRate;
@@ -1328,7 +1348,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       return out;
     }
 
-    // Procedural Theme BGM Generator
     function startProceduralBGM(ctxAudio, destNode, bgmType) {
       const masterGain = ctxAudio.createGain();
       masterGain.gain.value = 0.065;
@@ -1371,7 +1390,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       };
     }
 
-    // Render Scene Editor & Caption
     function renderSceneEditor(project) {
       editorCard.style.display = 'block';
       editorList.innerHTML = '';
@@ -1428,7 +1446,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       }
     }
 
-    // ==================== CANVAS 3-LAYER RENDERER (CLEAN, NO TOP BARS) ====================
     function drawIdleScreen() {
       const grad = ctx.createLinearGradient(0, 0, 0, 1920);
       grad.addColorStop(0, '#1e1b4b');
@@ -1441,7 +1458,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       ctx.fillStyle = '#38bdf8';
       ctx.font = '800 34px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('AI AGENT STUDIO v6.0', 540, 780);
+      ctx.fillText(`AI AGENT STUDIO ${APP_VERSION}`, 540, 780);
 
       ctx.fillStyle = '#f8fafc';
       ctx.font = '800 58px sans-serif';
@@ -1457,7 +1474,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       const sc = currentProject.scenes[sceneIdx];
       const themeCfg = THEME_CONFIG[currentProject.theme] || THEME_CONFIG.tech;
 
-      // 1. Background Gradient
       const grad = ctx.createLinearGradient(0, 0, 0, 1920);
       grad.addColorStop(0, themeCfg.bgTop);
       grad.addColorStop(0.65, '#0b1120');
@@ -1465,7 +1481,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1080, 1920);
 
-      // Subtle Ambient Particles
       ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
       for (let p = 0; p < 18; p++) {
         const px = ((p * 197 + sceneIdx * 83) % 1000) + 40;
@@ -1476,10 +1491,8 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         ctx.fill();
       }
 
-      // 2. Parallax Environmental Silhouette Layer
       drawSceneryLayer(sc.scenery || themeCfg.defaultScenery, themeCfg.sceneryColor, progress01);
 
-      // 3. Top Act Badge & Scene Headline
       ctx.save();
       ctx.textAlign = 'center';
       ctx.fillStyle = themeCfg.accent;
@@ -1493,7 +1506,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       ctx.fillText(sc.headline, 540, 285);
       ctx.restore();
 
-      // 4. Center Character SVG with Entrance & Breathing Animation
       const img = sceneImages[sceneIdx];
       if (img) {
         ctx.save();
@@ -1526,12 +1538,10 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         ctx.restore();
       }
 
-      // 5. Dynamic Callout Stamp Badge
       if (sc.callout) {
         drawCalloutBadge(sc.callout, progress01, themeCfg.accent);
       }
 
-      // 6. Bottom Subtitles with Keyword Highlighting
       drawHighlightedSubtitles(sc.narration, progress01);
     }
 
@@ -1734,7 +1744,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         .replace(/"/g, '&quot;');
     }
 
-    // ==================== PLAYBACK & REAL-TIME RECORDING ====================
     function stopPlayback() {
       isPlaying = false;
       if (playAnimId) {
@@ -1895,7 +1904,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       playAnimId = requestAnimationFrame(tick);
     }
 
-    // Download MP4
     document.getElementById('btnDownload').addEventListener('click', async () => {
       if (!currentProject) {
         setStatus('⚠️ Buat video terlebih dahulu sebelum mengunduh.', 'err');
@@ -1921,7 +1929,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       });
     });
 
-    // Native Share
     document.getElementById('btnShare').addEventListener('click', async () => {
       if (!currentProject) {
         setStatus('⚠️ Buat video terlebih dahulu sebelum membagikan.', 'err');
@@ -1956,7 +1963,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       });
     });
 
-    // Cloudinary Upload + Make.com Webhook Auto-Post Bridge
     document.getElementById('btnWebhook').addEventListener('click', async () => {
       if (!currentProject) {
         setStatus('⚠️ Buat video terlebih dahulu sebelum mengirim Webhook.', 'err');
@@ -2029,7 +2035,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       });
     });
 
-    // Initialize App
     loadSavedState();
   </script>
 </body>
