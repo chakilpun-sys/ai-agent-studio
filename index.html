@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#07090e" />
   <link rel="manifest" href="./manifest.json" />
-  <title>AI Agent Studio v5.2 — Autonomous PWA</title>
+  <title>AI Agent Studio v5.3 — Autonomous PWA</title>
   <style>
     * {
       box-sizing: border-box;
@@ -226,7 +226,16 @@
       gap: 8px;
     }
 
-    input[type="password"], input[type="url"], textarea {
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: #cbd5e1;
+    }
+
+    select, input[type="text"], input[type="password"], input[type="url"], textarea {
       width: 100%;
       background: #07090e;
       border: 1px solid #283244;
@@ -238,7 +247,12 @@
       line-height: 1.45;
     }
 
-    input:focus, textarea:focus {
+    select {
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+
+    select:focus, input:focus, textarea:focus {
       border-color: #38bdf8;
     }
 
@@ -267,6 +281,12 @@
       user-select: none;
     }
 
+    .helper-hint {
+      font-size: 11px;
+      color: #64748b;
+      line-height: 1.4;
+    }
+
     .version-footer {
       text-align: center;
       font-size: 11px;
@@ -285,7 +305,7 @@
       <div class="loader-overlay" id="loaderOverlay">
         <div class="spinner"></div>
         <div id="loaderText" style="font-size: 14px; font-weight: 600;">AI Agent bekerja...</div>
-        <div id="loaderSub" style="font-size: 12px; color: #94a3b8;">Merakit naskah HOOK → CTA, visual, & klip suara per babak</div>
+        <div id="loaderSub" style="font-size: 12px; color: #94a3b8;">Merakit naskah 4–8 babak, latar siluet & audio</div>
       </div>
     </div>
 
@@ -302,12 +322,12 @@
       <button class="btn-share" id="btnShare" disabled>📤 Share</button>
     </div>
 
-    <div class="status-box" id="statusText">Ketik topik atau berita di bawah. AI merakit 4 babak (HOOK → BUILD-UP → CLIMAX → CTA) dengan sinkronisasi audio per babak.</div>
+    <div class="status-box" id="statusText">Ketik topik atau pilih Saran Ide tren 2026. AI merakit 4–8 babak anti-bosan dengan sinkronisasi audio mutlak.</div>
 
     <!-- 1 Kotak Perintah Otonom + Dropdown Saran Ide -->
     <div class="panel">
       <div class="panel-header-row">
-        <div class="panel-title">🤖 Perintah AI Agent (100% Otomatis)</div>
+        <div class="panel-title">🤖 Perintah AI Agent (4–8 Babak)</div>
         <button type="button" class="btn-idea-toggle" id="btnToggleIdeas" aria-expanded="false">
           <span>Saran ide</span>
           <span id="ideaArrow">▼</span>
@@ -316,13 +336,23 @@
 
       <div class="idea-drawer" id="ideaDrawer">
         <div class="idea-drawer-top">
-          <span id="ideaSourceLabel">Memuat saran ide...</span>
+          <span id="ideaSourceLabel">Memuat saran ide tren...</span>
           <button type="button" class="btn-idea-refresh" id="btnRefreshIdeas">🔄 Acak Ulang</button>
         </div>
         <div class="idea-list" id="ideaList"></div>
       </div>
 
-      <textarea id="topicInput" rows="3" placeholder="Contoh: Berita bitcoin turun dan banyak orang menyalahkan tokoh besar / Kenapa kucing suka menjatuhkan barang dari meja?"></textarea>
+      <textarea id="topicInput" rows="3" placeholder="Contoh: Modus video call wajah tiruan AI yang menipu rekening keluarga di akhir 2026 / Kenapa 80% resolusi tahun baru gagal sebelum Februari?"></textarea>
+
+      <div class="control-row">
+        <span style="white-space: nowrap; font-weight: 600;">🎞️ Jumlah Babak:</span>
+        <select id="sceneCountSelect">
+          <option value="auto" selected>Otomatis (5–7 Babak • ~25–38 dtk)</option>
+          <option value="4">Cepat & Padat (4 Babak • ~18–22 dtk)</option>
+          <option value="8">Cerita Mendalam (7–8 Babak • ~35–45 dtk)</option>
+        </select>
+      </div>
+
       <button class="btn-generate" id="btnGenerate">✨ Buat Video Otomatis</button>
     </div>
 
@@ -332,13 +362,21 @@
       <textarea id="socialCaptionBox" rows="3"></textarea>
     </div>
 
-    <!-- Mixer Audio, API Key & Webhook -->
+    <!-- Mixer Audio, API Key, Cloudinary & Webhook -->
     <div class="panel">
       <details open>
-        <summary>⚙️ API Key, Webhook Auto-Post & Mixer Audio</summary>
-        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
-          <input type="password" id="geminiKeyInput" placeholder="Tempel Gemini API Key di sini (Wajib)" />
-          <input type="url" id="webhookUrlInput" placeholder="URL Webhook Make.com / n8n (Opsional untuk Auto-Post)" />
+        <summary>⚙️ API Key, Cloudinary + Make.com Auto-Post & Audio</summary>
+        <div style="display: flex; flex-direction: column; gap: 9px; margin-top: 10px;">
+          <input type="password" id="geminiKeyInput" placeholder="Gemini API Key (Wajib)" />
+          <input type="url" id="webhookUrlInput" placeholder="URL Webhook Make.com / n8n (Untuk Auto-Post)" />
+
+          <div class="grid-2">
+            <input type="text" id="cloudinaryCloudInput" placeholder="Cloudinary Cloud Name" />
+            <input type="text" id="cloudinaryPresetInput" placeholder="Unsigned Upload Preset" />
+          </div>
+          <div class="helper-hint">
+            *Isi Cloudinary Cloud Name & Unsigned Preset agar video otomatis diunggah ke Cloudinary lalu hanya JSON ringan (&lt; 1 KB) yang dikirim ke Make.com (bebas batas 5 MB). Kosongkan jika ingin kirim file langsung.
+          </div>
 
           <div class="grid-2">
             <div class="slider-row">
@@ -354,7 +392,7 @@
       </details>
     </div>
 
-    <div class="version-footer">AI Agent Studio v5.2 • Pure Script Audio Sync</div>
+    <div class="version-footer">AI Agent Studio v5.3 • 4–8 Scenes • Cloudinary JSON Bridge</div>
   </div>
 
   <script>
@@ -387,8 +425,11 @@
     const btnWebhook = document.getElementById('btnWebhook');
     const btnShare = document.getElementById('btnShare');
     const topicInput = document.getElementById('topicInput');
+    const sceneCountSelect = document.getElementById('sceneCountSelect');
     const geminiKeyInput = document.getElementById('geminiKeyInput');
     const webhookUrlInput = document.getElementById('webhookUrlInput');
+    const cloudinaryCloudInput = document.getElementById('cloudinaryCloudInput');
+    const cloudinaryPresetInput = document.getElementById('cloudinaryPresetInput');
     const captionPanel = document.getElementById('captionPanel');
     const socialCaptionBox = document.getElementById('socialCaptionBox');
     const voiceVolSlider = document.getElementById('voiceVolSlider');
@@ -415,6 +456,16 @@
       localStorage.setItem('agent_webhook_url', webhookUrlInput.value.trim());
     });
 
+    cloudinaryCloudInput.value = localStorage.getItem('agent_cloudinary_cloud') || '';
+    cloudinaryCloudInput.addEventListener('input', () => {
+      localStorage.setItem('agent_cloudinary_cloud', cloudinaryCloudInput.value.trim());
+    });
+
+    cloudinaryPresetInput.value = localStorage.getItem('agent_cloudinary_preset') || '';
+    cloudinaryPresetInput.addEventListener('input', () => {
+      localStorage.setItem('agent_cloudinary_preset', cloudinaryPresetInput.value.trim());
+    });
+
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     const TEXT_MODELS = [
@@ -439,17 +490,17 @@
     }
 
     // ==========================================
-    // 0. SARAN IDE OTOMATIS (AI + ROTASI HARIAN)
+    // 0. SARAN IDE TREN TERKINI (DESEMBER 2026)
     // ==========================================
     const FALLBACK_IDEAS_BANK = [
-      'Harga emas dan kripto turun, tapi yang panik justru yang tidak punya modal cadangan',
-      'Kenapa orang paling sibuk di grup chat selalu merasa paling kurang tidur?',
-      'Fenomena kopi mahal di kedai estetik: beli rasa atau beli foto?',
-      'Misteri alarm jam 06.00 yang selalu dimatikan dalam kondisi tidak sadar',
-      'Fakta psikologi kenapa kita sering menunda tugas 5 menit sampai jadi 5 hari',
-      'Sudut pandang komedi satir saat semua orang ikut-ikutan tren tanpa tahu alasannya',
-      'Kisah aneh barang kecil di rumah yang hilang lalu muncul di tempat paling mustahil',
-      'Kenapa janji "diet mulai Senin" selalu punya plot twist di hari Minggu malam?'
+      'Modus penipuan video call wajah & suara tiruan AI yang menguras saldo keluarga di akhir 2026',
+      'Kenapa 80% resolusi tahun baru cuma bertahan 14 hari lalu menguap tanpa jejak?',
+      'Fenomena FOMO keranjang kuning: beli barang viral 3 kali lebih banyak tapi jarang dipakai',
+      'Jebakan promo undian akhir tahun palsu di sosmed yang mengincar kode OTP rekening',
+      'AI Agent sudah kerja otomatis di 2026, tapi kenapa banyak orang masih takut mencobanya?',
+      'Tren hopecore vs budaya lembur tanpa henti: kenapa istirahat justru bikin kerja lebih tajam?',
+      'Misteri kenapa harga kopi estetik naik terus tapi antrean di akhir pekan makin panjang',
+      'Psikologi menunda tugas 5 menit yang diam-diam mencuri 10 jam waktu produktif tiap minggu'
     ];
 
     function getTodayKey() {
@@ -458,6 +509,18 @@
       const m = String(now.getMonth() + 1).padStart(2, '0');
       const d = String(now.getDate()).padStart(2, '0');
       return `${y}-${m}-${d}`;
+    }
+
+    function getIndonesianDateLabel() {
+      try {
+        return new Date().toLocaleDateString('id-ID', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        });
+      } catch {
+        return getTodayKey();
+      }
     }
 
     function getDailyFallbackIdeas(salt = 0) {
@@ -493,9 +556,19 @@
     }
 
     async function fetchAiIdeas(apiKey, previousIdeas = []) {
-      const todayKey = getTodayKey();
+      const dateLabel = getIndonesianDateLabel();
       const avoidText = previousIdeas.length ? `Hindari mengulang ide ini: ${previousIdeas.join(' | ')}` : '';
-      const prompt = `Berikan 4 ide topik video pendek vertikal (TikTok/Reels/Shorts) bahasa Indonesia yang segar, relevan untuk tanggal ${todayKey}, memancing rasa penasaran atau komedi satir/lawan arus. Tiap ide 8-15 kata saja. ${avoidText}
+      const prompt = `Hari ini tanggal ${dateLabel}. Kamu adalah periset tren konten TikTok, Instagram Reels, dan YouTube Shorts Indonesia.
+Berikan 4 ide topik video pendek yang sedang hangat / relevan dengan momentum waktu sekarang (${dateLabel}), mencakup:
+1) Fenomena digital/AI atau keamanan transaksi digital yang ramai dibahas,
+2) Psikologi kebiasaan & keuangan harian (FOMO belanja, menunda kerja, evaluasi akhir tahun),
+3) Komedi satir/lawan arus tentang tren media sosial saat ini,
+4) Fakta mengejutkan yang memancing perdebatan sehat di kolom komentar.
+
+Aturan tiap ide:
+- 9–16 kata, langsung berupa premis hook yang bikin orang berhenti scroll.
+- Gunakan angka digit (misal: 80%, 2026, 3 detik) jika menyebut angka.
+${avoidText}
 
 Balas HANYA JSON murni:
 {
@@ -511,7 +584,7 @@ Balas HANYA JSON murni:
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: { temperature: 0.9, responseMimeType: 'application/json' }
+                generationConfig: { temperature: 0.92, responseMimeType: 'application/json' }
               })
             }
           );
@@ -530,25 +603,25 @@ Balas HANYA JSON murni:
 
     async function loadIdeas(forceRefresh = false) {
       const todayKey = getTodayKey();
-      const cacheKey = `agent_ideas_cache_${todayKey}`;
+      const cacheKey = `agent_ideas_v53_${todayKey}`;
       const apiKey = geminiKeyInput.value.trim();
 
       if (!forceRefresh) {
         try {
           const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
           if (cached && Array.isArray(cached.ideas) && cached.ideas.length > 0) {
-            renderIdeas(cached.ideas, cached.label || `Ide segar (${todayKey})`);
+            renderIdeas(cached.ideas, cached.label || `Ide tren (${todayKey})`);
             return;
           }
         } catch {}
       }
 
       if (apiKey) {
-        ideaSourceLabel.textContent = 'Menyiapkan ide segar dari AI...';
+        ideaSourceLabel.textContent = 'Meriset ide tren 2026 dari AI...';
         const prevList = Array.from(ideaList.querySelectorAll('.idea-item')).map((el) => el.textContent);
         const aiIdeas = await fetchAiIdeas(apiKey, prevList);
         if (aiIdeas && aiIdeas.length > 0) {
-          const label = `Ide AI segar (${todayKey})`;
+          const label = `Ide AI tren (${todayKey})`;
           localStorage.setItem(cacheKey, JSON.stringify({ ideas: aiIdeas, label }));
           renderIdeas(aiIdeas, label);
           return;
@@ -557,7 +630,7 @@ Balas HANYA JSON murni:
 
       const salt = forceRefresh ? Math.floor(Math.random() * 7) + 1 : 0;
       const fallbackIdeas = getDailyFallbackIdeas(salt);
-      const label = `Ide rotasi harian (${todayKey})`;
+      const label = `Ide tren 2026 (${todayKey})`;
       localStorage.setItem(cacheKey, JSON.stringify({ ideas: fallbackIdeas, label }));
       renderIdeas(fallbackIdeas, label);
     }
@@ -815,22 +888,23 @@ Balas HANYA JSON murni:
     let storyboard = [
       {
         beatRole: 'HOOK',
-        tag: 'HOOK • STUDIO v5.2',
+        tag: 'HOOK • STUDIO v5.3',
         title: 'SIAP PRODUKSI',
-        subtitle: 'Ketik topik apa saja di bawah... AI merakit 4 babak presisi dengan sinkronisasi audio mutlak!',
+        subtitle: 'Ketik topik atau pilih Saran Ide tren 2026! AI merakit 4–8 babak anti-bosan.',
         palette: ['#0f172a', '#1e3a8a', '#38bdf8'],
         particleType: 'stars',
         cameraAngle: 'wide',
         cameraMove: 'zoom_in',
         cutInMidScene: true,
         layers: { bgImg: null, mainImg: null, propImg: null },
+        wordWeights: null,
         audioBuffer: null,
         durationSec: 4.5
       }
     ];
 
     // ==========================================
-    // 3. AI CREATIVE DIRECTOR & PER-SCENE AUDIOBUFFER SLICER
+    // 3. AI CREATIVE DIRECTOR (4–8 ADEGAN & SILUET LATAR)
     // ==========================================
     function svgToImage(svgCode) {
       return new Promise((resolve) => {
@@ -857,52 +931,87 @@ Balas HANYA JSON murni:
       });
     }
 
-    const SVG_ART_RULES = `ATURAN ILUSTRASI SVG (WAJIB DIPATUHI):
-- DILARANG menggambar bentuk geometris abstrak polos (seperti hanya lingkaran/segitiga/kotak acak)!
-- WAJIB menggambar SILUET & OBJEK FIGURATIF NYATA yang langsung dikenali mata (misalnya: ekspresi karakter kartun dengan mata & alis ekspresif, grafik lilin candlestick anjlok/naik, koin emas retak, dompet menangis, peta wilayah, gedung ikonik, roket, kaca pembesar, atau benda nyata sesuai konteks kalimat).
-- Gunakan <defs> berisi <linearGradient> / <radialGradient> serta lapisan bayangan (opacity='0.25') dan pantulan kilau putih (highlight) agar ilustrasi tampak berlapis dan berdimensi.
-- DILARANG memasukkan tag <text> di dalam SVG.`;
+    // Bobot durasi kata berbobot tanda baca agar sorotan sinkron saat jeda napas
+    function computeCumulativeWordWeights(subtitle) {
+      const words = (subtitle || '').split(/\s+/).filter(Boolean);
+      if (!words.length) return [1];
+      const rawWeights = words.map((w) => {
+        let weight = 1.0 + Math.min(0.65, w.length * 0.045);
+        if (/[.!?]+["”']?$/.test(w)) weight += 1.45;
+        else if (/[,:;—–]+["”']?$/.test(w)) weight += 0.75;
+        return weight;
+      });
+      const total = rawWeights.reduce((a, b) => a + b, 0);
+      let acc = 0;
+      return rawWeights.map((w, idx) => {
+        acc += w;
+        return idx === rawWeights.length - 1 ? 1.0 : acc / total;
+      });
+    }
 
-    async function callAutonomousDirector(apiKey, userPrompt) {
-      const prompt = `Kamu adalah AI Creative Director otonom untuk konten video vertikal viral (TikTok/Reels/Shorts 720x1280).
+    const SVG_ART_RULES = `ATURAN ILUSTRASI 3 LAPISAN SVG (WAJIB DIPATUHI):
+1. "bgSvg" (viewBox='0 0 720 1280'): WAJIB berisi SILUET LINGKUNGAN NYATA yang berlapis agar efek parallax kamera terasa hidup! Contoh: siluet cakrawala kota malam, deretan gedung kantor, ruang kerja dengan jendela, pegunungan berkabut, interior kafe, atau aula digital dengan sorotan cahaya latar. JANGAN hanya kotak gradasi kosong!
+2. "mainSvg" (viewBox='0 0 500 500', latar transparan): Subjek figuratif utama dengan siluet tegas dan ekspresi jelas (karakter manusia/kartun ekspresif, ponsel layar panggilan video, dompet, grafik lilin candlestick, otak bercahaya, jam pasir, dsb). DILARANG menggambar bentuk geometris abstrak acak!
+3. "propSvg" (viewBox='0 0 500 500', latar transparan): 2–3 properti pendukung melayang di sekitar subjek (ikon peringatan, koin, tanda tanya, gembok, notifikasi, kilau cahaya).
+4. Gunakan <defs> berisi <linearGradient> / <radialGradient>, bayangan (opacity='0.25'), dan kilau putih (highlight). DILARANG memasukkan tag <text> di dalam SVG.`;
+
+    function getSceneCountInstruction(mode) {
+      if (mode === '4') {
+        return `Buat TEPAT 4 ADEGAN dengan alur cepat & padat:
+- Babak 1 ("beatRole": "HOOK", "tag": "HOOK"): Pattern interrupt / pertanyaan menohok 3 detik pertama.
+- Babak 2 ("beatRole": "BUILDUP", "tag": "BUILD-UP"): Fakta mengejutkan atau kontradiksi utama.
+- Babak 3 ("beatRole": "CLIMAX", "tag": "CLIMAX"): Puncak plot twist / punchline paling telak.
+- Babak 4 ("beatRole": "PAYOFF_CTA", "tag": "PAYOFF & CTA"): Kesimpulan singkat yang WAJIB ditutup ajakan komentar spesifik.`;
+      }
+      if (mode === '8') {
+        return `Buat 7 atau 8 ADEGAN (pilih 7 atau 8 sesuai kebutuhan cerita) dengan eskalasi ketegangan bertahap agar penonton betah sampai detik terakhir:
+- Babak 1 ("beatRole": "HOOK", "tag": "HOOK"): Kalimat pembuka yang menghentikan scroll seketika.
+- Babak 2 sampai 5/6 ("beatRole": "BUILDUP", "tag": "BUILD-UP 1", "BUILD-UP 2", dst.): Setiap babak WAJIB membawa sudut pandang baru, bukti nyata, atau micro-twist baru agar tidak monoton!
+- Babak sebelum terakhir ("beatRole": "CLIMAX", "tag": "CLIMAX"): Puncak pengungkapan / plot twist terbesar.
+- Babak terakhir ("beatRole": "PAYOFF_CTA", "tag": "PAYOFF & CTA"): Penutup tajam yang WAJIB diakhiri ajakan memilih kubu atau berkomentar.`;
+      }
+      return `Pilih jumlah adegan paling ideal antara 5, 6, atau 7 ADEGAN agar alur cerita terasa bernapas, bertenaga, dan tidak terburu-buru:
+- Babak 1 ("beatRole": "HOOK", "tag": "HOOK"): Pattern interrupt 3 detik pertama (konflik, mitos yang dipatahkan, atau fakta mencengangkan).
+- Babak 2 sampai sebelum klimaks ("beatRole": "BUILDUP", "tag": "BUILD-UP 1", "BUILD-UP 2", dst.): Tiap babak membawa eskalasi cerita / micro-twist baru.
+- Babak sebelum terakhir ("beatRole": "CLIMAX", "tag": "CLIMAX"): Puncak cerita / punchline utama.
+- Babak terakhir ("beatRole": "PAYOFF_CTA", "tag": "PAYOFF & CTA"): Kesimpulan tajam + ajakan komentar eksplisit.`;
+    }
+
+    async function callAutonomousDirector(apiKey, userPrompt, sceneCountMode) {
+      const dateLabel = getIndonesianDateLabel();
+      const sceneStructureRule = getSceneCountInstruction(sceneCountMode);
+
+      const prompt = `Kamu adalah AI Creative Director & Showrunner video vertikal viral (TikTok/Reels/Shorts 720x1280). Konteks waktu saat ini: ${dateLabel}.
 Input pengguna: "${userPrompt}"
 
-TUGAS ANALISIS OTONOMMU:
-1. Pilih SATU "detectedMood" paling tepat:
-   - "satire": berita hangat, tren sosial, keuangan/kripto, atau fenomena sehari-hari dengan KOMEDI SATIR / LAWAN ARUS.
-   - "kids": edukasi anak, fabel hewan, atau pertanyaan lucu anak-anak.
-   - "mystery": horor, legenda urban, konspirasi, atau sejarah gelap.
-   - "facts": fakta sains unik, psikologi, atau pengetahuan mengejutkan.
-   - "calm": motivasi, refleksi hidup, atau kutipan tenang.
-2. Buat TEPAT 4 ADEGAN berurutan dengan struktur ketat ini:
-   - Adegan 1 ("beatRole": "HOOK", "tag": "HOOK"): Kalimat pembuka yang menghentikan scroll di 3 detik pertama (pertanyaan tajam, konflik, atau pernyataan kontroversial).
-   - Adegan 2 ("beatRole": "BUILDUP", "tag": "BUILD-UP"): Penjelasan inti / realita yang membangun ketegangan atau rasa penasaran.
-   - Adegan 3 ("beatRole": "CLIMAX", "tag": "CLIMAX"): Puncak cerita, plot twist, atau punchline utama yang paling mengena.
-   - Adegan 4 ("beatRole": "PAYOFF_CTA", "tag": "PAYOFF & CTA"): Kesimpulan singkat yang WAJIB diakhiri kalimat ajakan interaksi eksplisit (CTA) kepada penonton, misalnya mengajak memilih kubu atau menulis pendapat di kolom komentar!
-3. ATURAN NASKAH (PENTING UNTUK AUDIO):
-   - Bahasa Indonesia percakapan alami (8-14 kata per adegan).
-   - JANGAN gunakan tanda titik-titik panjang ("...") karena membuat jeda diam terlalu lama! Gunakan koma (",") atau tanda seru ("!") atau tanda tanya ("?") agar ritme cepat dan padat.
-   - Gunakan HURUF KAPITAL pada 1-2 kata kunci per adegan untuk penekanan intonasi.
+TUGAS STORYTELLING ANTI-BOSAN:
+1. Pilih SATU "detectedMood" paling cocok:
+   - "satire": berita hangat, fenomena sosial, keuangan/kripto, atau kebiasaan modern dengan KOMEDI SATIR / LAWAN ARUS.
+   - "kids": edukasi anak, fabel hewan, atau cerita ceria.
+   - "mystery": horor, penipuan digital/deepfake, konspirasi, atau sejarah gelap.
+   - "facts": fakta sains unik, psikologi, atau teknologi mengejutkan.
+   - "calm": motivasi, hopecore, refleksi hidup, atau kutipan hangat.
+2. ${sceneStructureRule}
+3. ATURAN PENULISAN NASKAH & INTONASI (WAJIB):
+   - Bahasa Indonesia lisan yang hidup, tegas, akrab, dan tidak kaku seperti buku teks (8–14 kata per babak).
+   - WAJIB tulis semua angka, persentase, tahun, durasi, dan nominal dalam bentuk ANGKA DIGIT (contoh: "80%", "2026", "5 menit", "3 kali", "Rp100 ribu") — JANGAN mengeja angka dengan huruf di subtitle!
+   - Gunakan variasi tanda baca ekspresif ("?", "!", ",") dan HURUF KAPITAL pada 1–2 kata kunci per babak untuk memicu perubahan nada suara narator, namun DILARANG memakai tanda titik-titik panjang ("...").
+   - Variasikan sudut kamera ("cameraAngle") dan gerakan kamera ("cameraMove") antar babak berurutan agar visual selalu segar setiap 4–5 detik.
 4. ${SVG_ART_RULES}
-   Buat 3 lapisan SVG per adegan:
-   - "bgSvg": viewBox='0 0 720 1280' latar pemandangan berlapis.
-   - "mainSvg": viewBox='0 0 500 500' (transparan) subjek figuratif utama yang ekspresif.
-   - "propSvg": viewBox='0 0 500 500' (transparan) 2-3 properti nyata pendukung di sekeliling subjek.
-5. Buat juga metadata sosial media ("socialTitle", "socialDescription", "socialHashtags").
+5. Buat metadata sosial media ("socialTitle", "socialDescription", "socialHashtags").
 
 Balas HANYA JSON murni tanpa markdown:
 {
   "detectedMood": "satire | kids | mystery | facts | calm",
-  "chosenPov": "Deskripsi singkat sudut pandang",
-  "socialTitle": "Judul pendek pancing klik (maks 60 karakter)",
+  "socialTitle": "Judul pancing klik (maks 60 karakter)",
   "socialDescription": "Caption singkat 1-2 kalimat memancing diskusi",
-  "socialHashtags": "#fyp #viral #berita #komedi #edukasi",
+  "socialHashtags": "#fyp #viral #edukasi #teknologi #2026",
   "scenes": [
     {
       "beatRole": "HOOK | BUILDUP | CLIMAX | PAYOFF_CTA",
-      "tag": "HOOK | BUILD-UP | CLIMAX | PAYOFF & CTA",
-      "title": "JUDUL ADEGAN (maks 3 kata)",
-      "subtitle": "Naskah padat berirama dengan penekanan KATA KUNCI!",
+      "tag": "HOOK | BUILD-UP 1 | CLIMAX | PAYOFF & CTA",
+      "title": "JUDUL BABAK (maks 3 kata)",
+      "subtitle": "Naskah lisan tajam dengan ANGKA DIGIT dan KATA KUNCI!",
       "palette": ["#warnaAtas", "#warnaBawah", "#warnaAksen"],
       "particleType": "pilih: stars | bubbles | fireflies | dust | rain",
       "cameraAngle": "pilih: wide | medium | closeup | tilt",
@@ -922,7 +1031,7 @@ Balas HANYA JSON murni tanpa markdown:
         for (const model of TEXT_MODELS) {
           if (disabledModels.has(model)) continue;
           try {
-            loaderSub.textContent = `Menyusun naskah & visual via ${model}...`;
+            loaderSub.textContent = `Merakit alur cerita & visual via ${model}...`;
             const res = await fetch(
               `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
               {
@@ -930,7 +1039,7 @@ Balas HANYA JSON murni tanpa markdown:
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   contents: [{ parts: [{ text: prompt }] }],
-                  generationConfig: { temperature: 0.85, responseMimeType: 'application/json' }
+                  generationConfig: { temperature: 0.88, responseMimeType: 'application/json' }
                 })
               }
             );
@@ -997,6 +1106,7 @@ Balas HANYA JSON murni tanpa markdown:
       return await audioCtx.decodeAudioData(arrayBuf);
     }
 
+    // Pemotong audio adaptif untuk 4 hingga 8 babak
     function sliceBufferIntoGaplessSceneClips(masterBuffer, scenes) {
       const sr = masterBuffer.sampleRate;
       const raw = masterBuffer.getChannelData(0);
@@ -1024,7 +1134,7 @@ Balas HANYA JSON murni tanpa markdown:
         targetEndRatios.push(acc / totalW);
       }
 
-      const winSize = Math.floor(sr * 0.03);
+      const winSize = Math.floor(sr * 0.03); // 30ms window
       const numWins = Math.floor(trimmedLen / winSize);
       const energies = new Float32Array(numWins);
       for (let w = 0; w < numWins; w++) {
@@ -1037,15 +1147,21 @@ Balas HANYA JSON murni tanpa markdown:
         energies[w] = Math.sqrt(sum / winSize);
       }
 
+      const avgWinsPerScene = numWins / Math.max(1, scenes.length);
+      const minGapWins = Math.max(10, Math.floor(avgWinsPerScene * 0.36));
+      const searchRadius = Math.max(12, Math.floor(avgWinsPerScene * 0.42));
+
       const splitSamples = [0];
       for (let i = 0; i < scenes.length - 1; i++) {
         const expectedSample = Math.floor(targetEndRatios[i] * trimmedLen);
         const expectedWin = Math.floor(expectedSample / winSize);
-        const searchRadius = Math.floor(1.3 / 0.03);
-        const minWin = Math.max(Math.floor(splitSamples[i] / winSize) + 12, expectedWin - searchRadius);
-        const maxWin = Math.min(numWins - 12, expectedWin + searchRadius);
+        const prevWin = Math.floor(splitSamples[i] / winSize);
+        const remainingScenes = scenes.length - 1 - i;
 
-        let bestWin = expectedWin;
+        const minWin = Math.max(prevWin + minGapWins, expectedWin - searchRadius);
+        const maxWin = Math.min(numWins - remainingScenes * minGapWins, expectedWin + searchRadius);
+
+        let bestWin = Math.min(Math.max(expectedWin, minWin), Math.max(minWin, maxWin));
         let lowestE = Infinity;
         for (let w = minWin; w <= maxWin; w++) {
           const avgE = (energies[w - 1] + energies[w] + energies[w + 1]) / 3;
@@ -1091,8 +1207,7 @@ Balas HANYA JSON murni tanpa markdown:
         calm: 'Kore'
       };
 
-      // HANYA kirim naskah murni tanpa teks instruksi agar TTS tidak membacakan perintah!
-      // Gunakan baris kosong (\n\n) agar TTS memberi jeda napas jelas di batas tiap babak untuk pemotongan akurat.
+      // HANYA naskah murni dipisah baris kosong (\n\n) agar TTS tidak membacakan instruksi
       const pureScriptOnly = scenes
         .map((s) => s.subtitle
           .replace(/\([^)]*\)|\[[^\]]*\]/g, '')
@@ -1111,7 +1226,7 @@ Balas HANYA JSON murni tanpa markdown:
           if (exhaustedModels.has(model)) continue;
 
           try {
-            loaderSub.textContent = `Merekam suara narator via ${model}...`;
+            loaderSub.textContent = `Merekam suara narator ${scenes.length} babak via ${model}...`;
             const res = await fetch(
               `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
               {
@@ -1195,13 +1310,14 @@ Balas HANYA JSON murni tanpa markdown:
     async function runAiAgent() {
       const apiKey = geminiKeyInput.value.trim();
       const topic = topicInput.value.trim();
+      const sceneMode = sceneCountSelect.value;
 
       if (!apiKey) {
         alert('Silakan tempel Gemini API Key terlebih dahulu!');
         return;
       }
       if (!topic) {
-        alert('Ketik topik atau ide cerita terlebih dahulu!');
+        alert('Ketik topik atau pilih Saran Ide terlebih dahulu!');
         return;
       }
 
@@ -1211,31 +1327,39 @@ Balas HANYA JSON murni tanpa markdown:
       btnGenerate.disabled = true;
       setActionButtonsEnabled(false);
       loaderOverlay.style.display = 'flex';
-      loaderText.textContent = '1/3 Merancang HOOK → BUILD-UP → CLIMAX → CTA...';
-      loaderSub.textContent = 'Menyusun naskah 4 babak & visual figuratif';
+      loaderText.textContent = '1/3 Merancang Alur Cerita Anti-Bosan...';
+      loaderSub.textContent = 'Menyusun hook tajam, eskalasi konflik & latar siluet';
 
       try {
-        const plan = await callAutonomousDirector(apiKey, topic);
+        const plan = await callAutonomousDirector(apiKey, topic, sceneMode);
         detectedMood = plan.detectedMood || 'satire';
         await buildHarmoniousBgmBuffer(detectedMood);
 
         socialMetadata = {
           title: plan.socialTitle || topic,
           description: plan.socialDescription || '',
-          hashtags: plan.socialHashtags || '#fyp #viral'
+          hashtags: plan.socialHashtags || '#fyp #viral #2026'
         };
         socialCaptionBox.value = `${socialMetadata.title}\n\n${socialMetadata.description}\n\n${socialMetadata.hashtags}`.trim();
         captionPanel.style.display = 'flex';
 
-        const rawScenes = plan.scenes.slice(0, 4);
+        const maxScenes = sceneMode === '4' ? 4 : 8;
+        const rawScenes = plan.scenes.slice(0, maxScenes);
         const builtScenes = [];
-        const defaultRoles = ['HOOK', 'BUILDUP', 'CLIMAX', 'PAYOFF_CTA'];
-        const defaultTags = ['HOOK', 'BUILD-UP', 'CLIMAX', 'PAYOFF & CTA'];
 
         for (let i = 0; i < rawScenes.length; i++) {
           const item = rawScenes[i];
+          const isFirst = i === 0;
+          const isLast = i === rawScenes.length - 1;
+          const isSecondLast = i === rawScenes.length - 2 && rawScenes.length >= 4;
+
+          const fallbackRole = isFirst ? 'HOOK' : (isLast ? 'PAYOFF_CTA' : (isSecondLast ? 'CLIMAX' : 'BUILDUP'));
+          const fallbackTag = isFirst
+            ? 'HOOK'
+            : (isLast ? 'PAYOFF & CTA' : (isSecondLast ? 'CLIMAX' : `BUILD-UP ${i}`));
+
           loaderText.textContent = `2/3 Merender Visual Babak ${i + 1}/${rawScenes.length}...`;
-          loaderSub.textContent = `${defaultTags[i] || ''} • ${item.title || ''}`;
+          loaderSub.textContent = `${item.tag || fallbackTag} • ${item.title || ''}`;
 
           const [bgImg, mainImg, propImg] = await Promise.all([
             svgToImage(item.bgSvg),
@@ -1244,10 +1368,11 @@ Balas HANYA JSON murni tanpa markdown:
           ]);
 
           builtScenes.push({
-            beatRole: (item.beatRole || defaultRoles[i] || 'SCENE').toUpperCase(),
-            tag: (item.tag || defaultTags[i] || `BABAK ${i + 1}`).toUpperCase(),
+            beatRole: (item.beatRole || fallbackRole).toUpperCase(),
+            tag: (item.tag || fallbackTag).toUpperCase(),
             title: (item.title || '').toUpperCase(),
             subtitle: item.subtitle,
+            wordWeights: computeCumulativeWordWeights(item.subtitle),
             palette: Array.isArray(item.palette) && item.palette.length >= 3
               ? item.palette
               : ['#0f172a', '#1e293b', '#38bdf8'],
@@ -1261,8 +1386,8 @@ Balas HANYA JSON murni tanpa markdown:
           });
         }
 
-        loaderText.textContent = '3/3 Merekam & Memotong Audio Per Babak (0 ms Delay)...';
-        loaderSub.textContent = 'Mengunci setiap babak ke klip AudioBuffer masing-masing';
+        loaderText.textContent = `3/3 Merekam & Mengunci Audio ${builtScenes.length} Babak...`;
+        loaderSub.textContent = 'Pemotongan jeda napas otomatis (0 ms delay)';
 
         const sceneClips = await generatePerSceneAudioBuffers(apiKey, builtScenes, detectedMood);
         let totalAudioSec = 0;
@@ -1277,7 +1402,7 @@ Balas HANYA JSON murni tanpa markdown:
         btnGenerate.disabled = false;
         setActionButtonsEnabled(true);
 
-        setStatus(`✅ Siap (${totalAudioSec.toFixed(1)} dtk)! 4 klip audio murni terkunci ke visual & MP4.`);
+        setStatus(`✅ Siap! ${builtScenes.length} babak (${totalAudioSec.toFixed(1)} dtk) terkunci presisi.`);
         await startPlayback('preview');
       } catch (err) {
         loaderOverlay.style.display = 'none';
@@ -1287,8 +1412,19 @@ Balas HANYA JSON murni tanpa markdown:
     }
 
     // ==========================================
-    // 5. ADAPTIVE SUBTITLE ENGINE (TERKUNCI KE KLIP BABAK)
+    // 5. ADAPTIVE SUBTITLE ENGINE (BOBOT TANDA BACA)
     // ==========================================
+    function findWeightedWordIndex(words, wordWeights, progress) {
+      if (!words.length) return 0;
+      if (!wordWeights || wordWeights.length !== words.length) {
+        return Math.min(words.length - 1, Math.floor(progress * words.length));
+      }
+      for (let i = 0; i < wordWeights.length; i++) {
+        if (progress <= wordWeights[i]) return i;
+      }
+      return words.length - 1;
+    }
+
     function drawAdaptiveSubtitle(scene, progress, mood) {
       ctx.save();
 
@@ -1352,7 +1488,7 @@ Balas HANYA JSON murni tanpa markdown:
       ctx.textBaseline = 'middle';
 
       const words = scene.subtitle.split(/\s+/).filter(Boolean);
-      const activeWordIdx = Math.min(words.length - 1, Math.floor(progress * words.length));
+      const activeWordIdx = findWeightedWordIndex(words, scene.wordWeights, progress);
 
       const spaceW = ctx.measureText(' ').width + (st.pillMode ? 15 : 8);
       const maxLineW = 590;
@@ -1384,7 +1520,7 @@ Balas HANYA JSON murni tanpa markdown:
 
         lineWords.forEach((item) => {
           const isCurrent = item.index === activeWordIdx;
-          const isCapitalEmphasis = item.text === item.text.toUpperCase() && item.text.replace(/[^A-Z]/g, '').length >= 2;
+          const isCapitalEmphasis = item.text === item.text.toUpperCase() && item.text.replace(/[^A-Z0-9%]/g, '').length >= 2;
           const centerX = cursorX + item.width / 2;
 
           ctx.save();
@@ -1514,7 +1650,36 @@ Balas HANYA JSON murni tanpa markdown:
       return { baseScale, offsetX, offsetY, angleRad };
     }
 
-    function drawSingleSceneToCanvas(scene, progress, elapsedMs, timestamp) {
+    // Segmented Story Progress Bar di puncak layar untuk menjaga retensi penonton
+    function drawTopStoryProgress(sceneIdx, totalScenes, sceneProgress) {
+      if (totalScenes <= 1) return;
+      ctx.save();
+      const marginX = 36;
+      const gap = 8;
+      const barY = 72;
+      const barH = 5;
+      const totalW = 720 - marginX * 2 - gap * (totalScenes - 1);
+      const segW = totalW / totalScenes;
+
+      for (let i = 0; i < totalScenes; i++) {
+        const x = marginX + i * (segW + gap);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+        ctx.beginPath();
+        ctx.roundRect(x, barY, segW, barH, 3);
+        ctx.fill();
+
+        const fillRatio = i < sceneIdx ? 1 : (i === sceneIdx ? Math.max(0, Math.min(1, sceneProgress)) : 0);
+        if (fillRatio > 0) {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.roundRect(x, barY, segW * fillRatio, barH, 3);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawSingleSceneToCanvas(scene, progress, elapsedMs, timestamp, sceneIdx = 0, totalScenes = 1) {
       const cam = computeCameraTransform(scene, progress, elapsedMs);
       const [c1, c2] = scene.palette;
 
@@ -1573,16 +1738,18 @@ Balas HANYA JSON murni tanpa markdown:
       ctx.restore();
 
       const topGrad = ctx.createLinearGradient(0, 0, 0, 290);
-      topGrad.addColorStop(0, 'rgba(0,0,0,0.62)');
+      topGrad.addColorStop(0, 'rgba(0,0,0,0.66)');
       topGrad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = topGrad;
       ctx.fillRect(0, 0, 720, 290);
 
       const botGrad = ctx.createLinearGradient(0, 820, 0, 1280);
       botGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      botGrad.addColorStop(1, 'rgba(0,0,0,0.82)');
+      botGrad.addColorStop(1, 'rgba(0,0,0,0.84)');
       ctx.fillStyle = botGrad;
       ctx.fillRect(0, 820, 720, 460);
+
+      drawTopStoryProgress(sceneIdx, totalScenes, progress);
 
       ctx.save();
       ctx.font = '700 18px sans-serif';
@@ -1603,7 +1770,7 @@ Balas HANYA JSON murni tanpa markdown:
     }
 
     // ==========================================
-    // 7. PER-SCENE GAPLESS SEQUENCER & EKSPOR MP4 UTUH
+    // 7. SEQUENCER & CLOUDINARY + MAKE.COM JSON WEBHOOK
     // ==========================================
     async function fixWebmDurationFallback(blob, durationMs) {
       if (!blob || !(blob.type || '').includes('webm') || !durationMs || durationMs <= 0) {
@@ -1724,7 +1891,7 @@ Balas HANYA JSON murni tanpa markdown:
       const sceneProgress = Math.min(1, elapsedSec / Math.max(0.05, currentSceneDurationSec));
       const sceneElapsedMs = elapsedSec * 1000;
 
-      drawSingleSceneToCanvas(scene, sceneProgress, sceneElapsedMs, timestamp);
+      drawSingleSceneToCanvas(scene, sceneProgress, sceneElapsedMs, timestamp, currentSceneIdx, storyboard.length);
 
       if (currentSceneIdx > 0 && sceneElapsedMs < 150) {
         const t = 1 - sceneElapsedMs / 150;
@@ -1735,31 +1902,80 @@ Balas HANYA JSON murni tanpa markdown:
       animFrameId = requestAnimationFrame(renderLoop);
     }
 
-    async function sendVideoToWebhook(blob, filename) {
-      const url = webhookUrlInput.value.trim();
-      if (!url) {
+    async function uploadToCloudinary(blob, filename, cloudName, uploadPreset) {
+      const formData = new FormData();
+      formData.append('file', blob, filename);
+      formData.append('upload_preset', uploadPreset);
+      formData.append('folder', 'ai-agent-studio');
+
+      const res = await fetch(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/video/upload`,
+        { method: 'POST', body: formData }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.secure_url) {
+        throw new Error(data.error?.message || `Cloudinary HTTP ${res.status}`);
+      }
+      return data.secure_url;
+    }
+
+    async function sendVideoToWebhook(blob, filename, totalDurationSec) {
+      const webhookUrl = webhookUrlInput.value.trim();
+      const cloudName = cloudinaryCloudInput.value.trim();
+      const uploadPreset = cloudinaryPresetInput.value.trim();
+
+      if (!webhookUrl) {
         alert('Tempel URL Webhook (Make.com / n8n) terlebih dahulu di panel pengaturan bawah!');
         return;
       }
 
-      setStatus('🚀 Mengirim video & caption ke Webhook...');
       btnWebhook.disabled = true;
 
       try {
-        const formData = new FormData();
-        formData.append('video', blob, filename);
-        formData.append('title', socialMetadata.title || topicInput.value.trim());
-        formData.append('description', socialMetadata.description || '');
-        formData.append('hashtags', socialMetadata.hashtags || '');
-        formData.append('fullCaption', socialCaptionBox.value);
-        formData.append('mood', detectedMood);
-        formData.append('format', activeRecExt);
+        const sizeMb = (blob.size / (1024 * 1024)).toFixed(2);
 
-        const res = await fetch(url, { method: 'POST', body: formData });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        setStatus('✅ Terkirim ke Webhook! Skenario Make.com/n8n siap mem-posting.');
+        if (cloudName && uploadPreset) {
+          setStatus(`☁️ Mengunggah video (${sizeMb} MB) ke Cloudinary...`);
+          const videoUrl = await uploadToCloudinary(blob, filename, cloudName, uploadPreset);
+
+          setStatus('🚀 Mengirim JSON URL video + caption ke Make.com Webhook...');
+          const payload = {
+            videoUrl,
+            filename,
+            sizeMb: parseFloat(sizeMb),
+            durationSec: Math.round(totalDurationSec),
+            sceneCount: storyboard.length,
+            title: socialMetadata.title || topicInput.value.trim(),
+            description: socialMetadata.description || '',
+            hashtags: socialMetadata.hashtags || '',
+            fullCaption: socialCaptionBox.value,
+            mood: detectedMood
+          };
+
+          const res = await fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error(`Webhook HTTP ${res.status}`);
+          setStatus(`✅ Sukses! Video (${sizeMb} MB) terunggah ke Cloudinary & JSON terkirim ke Make.com.`);
+        } else {
+          setStatus(`🚀 Mengirim file langsung (${sizeMb} MB) ke Webhook...`);
+          const formData = new FormData();
+          formData.append('video', blob, filename);
+          formData.append('title', socialMetadata.title || topicInput.value.trim());
+          formData.append('description', socialMetadata.description || '');
+          formData.append('hashtags', socialMetadata.hashtags || '');
+          formData.append('fullCaption', socialCaptionBox.value);
+          formData.append('mood', detectedMood);
+          formData.append('sceneCount', String(storyboard.length));
+
+          const res = await fetch(webhookUrl, { method: 'POST', body: formData });
+          if (!res.ok) throw new Error(`Webhook HTTP ${res.status}`);
+          setStatus(`✅ Terkirim langsung ke Webhook (${sizeMb} MB)!`);
+        }
       } catch (err) {
-        setStatus(`❌ Gagal kirim Webhook: ${err.message}`, true);
+        setStatus(`❌ Gagal Auto-Post: ${err.message}`, true);
       } finally {
         btnWebhook.disabled = false;
       }
@@ -1824,10 +2040,11 @@ Balas HANYA JSON murni tanpa markdown:
           ...audioTracks
         ]);
 
+        // Bitrate 1.6 Mbps: tajam untuk ilustrasi 2D sekaligus ringan (~3.5 - 7 MB)
         try {
           mediaRecorder = new MediaRecorder(combinedStream, {
             mimeType: activeRecMime,
-            videoBitsPerSecond: 4500000,
+            videoBitsPerSecond: 1600000,
             audioBitsPerSecond: 128000
           });
         } catch {
@@ -1846,6 +2063,7 @@ Balas HANYA JSON murni tanpa markdown:
           const finalBlob = await fixWebmDurationFallback(rawBlob, totalDurationMs);
           const outExt = (finalBlob.type || '').includes('webm') ? 'webm' : 'mp4';
           const filename = `ai-agent-${detectedMood}-${Date.now()}.${outExt}`;
+          const sizeMb = (finalBlob.size / (1024 * 1024)).toFixed(2);
 
           if (mode === 'download') {
             const url = URL.createObjectURL(finalBlob);
@@ -1855,9 +2073,9 @@ Balas HANYA JSON murni tanpa markdown:
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            setStatus(`✅ Video .${outExt.toUpperCase()} (${Math.round(totalDurationMs / 1000)} dtk) dengan suara narator + BGM berhasil diunduh!`);
+            setStatus(`✅ Video .${outExt.toUpperCase()} (${Math.round(totalDurationMs / 1000)} dtk, ${sizeMb} MB) berhasil diunduh!`);
           } else if (mode === 'webhook') {
-            await sendVideoToWebhook(finalBlob, filename);
+            await sendVideoToWebhook(finalBlob, filename, totalDurationMs / 1000);
           } else if (mode === 'share') {
             await shareVideoNative(finalBlob, filename);
           }
@@ -1905,7 +2123,7 @@ Balas HANYA JSON murni tanpa markdown:
       }
     }
 
-    drawSingleSceneToCanvas(storyboard[0], 0.35, 1000, 1000);
+    drawSingleSceneToCanvas(storyboard[0], 0.35, 1000, 1000, 0, 1);
 
     btnGenerate.addEventListener('click', runAiAgent);
     btnPlay.addEventListener('click', () => startPlayback('preview'));
