@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b0f19" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>AI Agent Studio v6.0</title>
   <style>
     :root {
@@ -618,9 +620,9 @@
 
     // State
     let activeNiche = 'all';
-    let currentProject = null; // { title, description, hashtags, fullCaption, theme, voice, scenes: [...] }
-    let sceneImages = []; // Array of HTMLImageElement
-    let sceneAudioBuffers = []; // Array of AudioBuffer
+    let currentProject = null;
+    let sceneImages = [];
+    let sceneAudioBuffers = [];
     let audioCtx = null;
     let isPlaying = false;
     let playAnimId = null;
@@ -1052,7 +1054,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       btnRe.disabled = true;
 
       try {
-        // Sync edited fields back into currentProject
         const cards = editorList.querySelectorAll('.scene-card');
         cards.forEach((card, idx) => {
           if (currentProject.scenes[idx]) {
@@ -1135,7 +1136,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         if (!safeSvg.includes('xmlns=')) {
           safeSvg = safeSvg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
         }
-        // Escape bare ampersands that break XML parser
         safeSvg = safeSvg.replace(/&(?!amp;|lt;|gt;|quot;|apos;|#)/g, '&amp;');
 
         const blob = new Blob([safeSvg], { type: 'image/svg+xml;charset=utf-8' });
@@ -1147,7 +1147,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         };
         img.onerror = () => {
           URL.revokeObjectURL(url);
-          // Load clean fallback SVG if AI SVG had syntax error
           const fbBlob = new Blob([defaultFallbackSvg()], { type: 'image/svg+xml;charset=utf-8' });
           const fbUrl = URL.createObjectURL(fbBlob);
           const fbImg = new Image();
@@ -1175,7 +1174,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
     // Generate Single Combined TTS & Slice Accurately by Scene Pauses
     async function generateAndSliceTTS(apiKey, scenes, voiceName) {
       const ctxAudio = getAudioContext();
-      // Join scenes with explicit pause separator so silence gaps are clear
       const combinedScript = scenes.map((s) => s.narration).join('\n\n... \n\n');
 
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -1221,12 +1219,10 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         bytes[i] = binary.charCodeAt(i);
       }
 
-      // If standard container (WAV/OGG/MP3), use decodeAudioData
       if (mimeType.includes('wav') || mimeType.includes('ogg') || mimeType.includes('mp3')) {
         return await ctxAudio.decodeAudioData(bytes.buffer.slice(0));
       }
 
-      // Default Gemini TTS output: raw 16-bit PCM mono 24000Hz little-endian
       let sampleRate = 24000;
       const rateMatch = mimeType.match(/rate=(\d+)/);
       if (rateMatch) sampleRate = parseInt(rateMatch[1], 10);
@@ -1254,11 +1250,9 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         return [trimSilenceBuffer(fullBuffer, ctxAudio)];
       }
 
-      // Calculate expected character ratios
       const charCounts = scenes.map((s) => Math.max(5, s.narration.length));
       const totalChars = charCounts.reduce((a, b) => a + b, 0);
 
-      // Compute RMS energy in 20ms windows
       const winSize = Math.floor(sr * 0.02);
       const numWins = Math.floor(totalSamples / winSize);
       const energies = new Float32Array(numWins);
@@ -1280,7 +1274,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         const expectedSample = Math.floor((cumChars / totalChars) * totalSamples);
         const expectedWin = Math.floor(expectedSample / winSize);
 
-        // Search +/- 1.4 seconds around expected boundary for quietest pause
         const searchRadius = Math.floor(1.4 / 0.02);
         const minW = Math.max(Math.floor(cutPoints[i] / winSize) + 15, expectedWin - searchRadius);
         const maxW = Math.min(numWins - 15, expectedWin + searchRadius);
@@ -1289,7 +1282,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         let lowestScore = Infinity;
 
         for (let w = minW; w <= maxW; w++) {
-          // 5-window moving average energy + slight proximity bias
           let localE = 0;
           for (let k = -2; k <= 2; k++) {
             localE += energies[Math.min(numWins - 1, Math.max(0, w + k))];
@@ -1327,7 +1319,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       while (start < end && Math.abs(d[start]) < threshold) start++;
       while (end > start && Math.abs(d[end]) < threshold) end--;
 
-      // Add 120ms breathing room at start and 220ms at end
       start = Math.max(0, start - Math.floor(sr * 0.12));
       end = Math.min(d.length, end + Math.floor(sr * 0.22));
       const newLen = Math.max(Math.floor(sr * 0.8), end - start);
@@ -1340,7 +1331,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
     // Procedural Theme BGM Generator
     function startProceduralBGM(ctxAudio, destNode, bgmType) {
       const masterGain = ctxAudio.createGain();
-      masterGain.gain.value = 0.065; // Subtle background level under voice
+      masterGain.gain.value = 0.065;
       masterGain.connect(destNode);
 
       const notesMap = {
@@ -1488,7 +1479,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       // 2. Parallax Environmental Silhouette Layer
       drawSceneryLayer(sc.scenery || themeCfg.defaultScenery, themeCfg.sceneryColor, progress01);
 
-      // 3. Top Act Badge & Scene Headline (Safe Zone below platform top icons)
+      // 3. Top Act Badge & Scene Headline
       ctx.save();
       ctx.textAlign = 'center';
       ctx.fillStyle = themeCfg.accent;
@@ -1506,7 +1497,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       const img = sceneImages[sceneIdx];
       if (img) {
         ctx.save();
-        const entrance = Math.min(1, progress01 * 5); // First 20% entrance
+        const entrance = Math.min(1, progress01 * 5);
         const ease = 1 - Math.pow(1 - entrance, 3);
         const bob = Math.sin(progress01 * Math.PI * 4) * 14;
         const camScale = sc.camera === 'closeup' ? 1.14 : sc.camera === 'wide' ? 0.88 : 1.0;
@@ -1516,7 +1507,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         const drawSize = baseSize * scale;
         const offsetY = (1 - ease) * 60 + bob;
 
-        // Soft glow behind character
         const glow = ctx.createRadialGradient(540, 820, 40, 540, 820, 380);
         glow.addColorStop(0, 'rgba(99, 102, 241, 0.25)');
         glow.addColorStop(1, 'rgba(99, 102, 241, 0)');
@@ -1536,12 +1526,12 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         ctx.restore();
       }
 
-      // 5. Dynamic Callout Stamp Badge (if present)
+      // 5. Dynamic Callout Stamp Badge
       if (sc.callout) {
         drawCalloutBadge(sc.callout, progress01, themeCfg.accent);
       }
 
-      // 6. Bottom Subtitles with Keyword Highlighting (Safe Zone above platform UI)
+      // 6. Bottom Subtitles with Keyword Highlighting
       drawHighlightedSubtitles(sc.narration, progress01);
     }
 
@@ -1551,7 +1541,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       ctx.fillStyle = color;
 
       if (type === 'park') {
-        // Rolling hills + park trees + bench silhouette
         ctx.beginPath();
         ctx.moveTo(-100, 1480);
         ctx.quadraticCurveTo(320 + shift, 1340, 680 + shift, 1450);
@@ -1561,7 +1550,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         ctx.closePath();
         ctx.fill();
 
-        // Stylized trees
         const trees = [160 + shift * 1.2, 890 + shift * 1.2];
         trees.forEach((tx) => {
           ctx.fillRect(tx - 12, 1240, 24, 210);
@@ -1572,7 +1560,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
           ctx.fill();
         });
       } else if (type === 'city') {
-        // Skyline buildings silhouette
         const buildings = [
           { x: -40, w: 170, h: 520 },
           { x: 140, w: 140, h: 680 },
@@ -1587,7 +1574,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
           ctx.fillStyle = color;
           ctx.fillRect(bx, by, b.w, b.h);
 
-          // Subtle lit windows
           ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
           for (let wy = by + 35; wy < 1620; wy += 55) {
             for (let wx = bx + 22; wx < bx + b.w - 30; wx += 42) {
@@ -1598,7 +1584,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
           }
         });
       } else if (type === 'forest') {
-        // Mountains + pine trees
         ctx.beginPath();
         ctx.moveTo(-100, 1520);
         ctx.lineTo(260 + shift * 0.5, 1180);
@@ -1620,15 +1605,11 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
           ctx.fill();
         }
       } else if (type === 'room') {
-        // Modern desk, monitor, and hanging lamp silhouette
         ctx.fillRect(0, 1460, 1080, 460);
-        // Desk monitor
         ctx.fillRect(360 + shift * 0.7, 1250, 360, 180);
         ctx.fillRect(515 + shift * 0.7, 1430, 50, 40);
-        // Bookshelf left
         ctx.fillRect(40 + shift * 0.5, 1120, 180, 340);
       } else {
-        // Futuristic perspective grid
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
         ctx.lineWidth = 3;
         for (let y = 1280; y <= 1920; y += 70) {
@@ -1677,7 +1658,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       const words = text.split(/\s+/).filter(Boolean);
       if (words.length === 0) return;
 
-      // Wrap words into max 2-3 balanced lines
       const lines = [];
       let currentLine = [];
       let currentLen = 0;
@@ -1708,7 +1688,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         let cursorX = 540 - totalLineW / 2;
         const y = startY + lineIdx * 82;
 
-        // Dark translucent backdrop pill per line
         ctx.fillStyle = 'rgba(6, 9, 17, 0.78)';
         roundRect(ctx, cursorX - 24, y - 34, totalLineW + 48, 68, 18);
         ctx.fill();
@@ -1817,7 +1796,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       const themeCfg = THEME_CONFIG[currentProject.theme] || THEME_CONFIG.tech;
       const stopBGM = startProceduralBGM(ctxAudio, outputTarget, themeCfg.bgmType);
 
-      // Schedule all scene AudioBuffers seamlessly back-to-back
       const startTime = ctxAudio.currentTime + 0.08;
       let cursor = startTime;
       const sceneRanges = [];
@@ -1827,7 +1805,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         src.buffer = buf;
         src.connect(outputTarget);
         if (recordMode) {
-          // Also route to speaker so user hears preview while recording
           src.connect(ctxAudio.destination);
         }
         src.start(cursor);
@@ -1844,7 +1821,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 
       const totalEndTime = cursor;
 
-      // Setup MediaRecorder if recording
       let recorder = null;
       let recordedChunks = [];
       if (recordMode) {
@@ -1945,7 +1921,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       });
     });
 
-    // Native Share (TikTok / Reels / Shorts directly on Phone)
+    // Native Share
     document.getElementById('btnShare').addEventListener('click', async () => {
       if (!currentProject) {
         setStatus('⚠️ Buat video terlebih dahulu sebelum membagikan.', 'err');
