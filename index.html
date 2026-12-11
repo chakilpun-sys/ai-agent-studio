@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0f19" />
   <link rel="manifest" href="./manifest.json?v=64" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>AI Agent Studio v6.4</title>
+  <title>AI Agent Studio v6.5</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -349,6 +349,70 @@
       margin-top: 9px;
     }
 
+    /* ==================== COMPACT 3-SLIDER AUDIO MIXER ==================== */
+    .mixer-box {
+      margin-top: 10px;
+      background: #0d1322;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 10px;
+    }
+
+    .mixer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 7px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #cbd5e1;
+    }
+
+    .mixer-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.14);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .mixer-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .mixer-col {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 7px;
+    }
+
+    .mixer-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .mixer-val {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"].mixer-slider {
+      width: 100%;
+      accent-color: var(--primary);
+      height: 5px;
+      margin: 2px 0;
+      cursor: pointer;
+    }
+
     .idea-drawer {
       display: none;
       margin-top: 10px;
@@ -451,14 +515,14 @@
         <div class="loader-bar" id="loaderBar"></div>
       </div>
       <div class="loader-status" id="loaderStatus">Menyiapkan komponen awal...</div>
-      <div class="loader-ver" id="loaderVersion">Versi v6.4</div>
+      <div class="loader-ver" id="loaderVersion">Versi v6.5</div>
     </div>
   </div>
 
   <div class="container">
     <header>
       <div class="brand">
-        <span class="brand-badge">STUDIO v6.4</span>
+        <span class="brand-badge">STUDIO v6.5</span>
         <h1>AI Agent Video Studio</h1>
       </div>
       <button type="button" class="btn-ghost" id="btnResetDraft" style="padding: 6px 10px; font-size: 11px;">🗑️ Reset Draft</button>
@@ -566,8 +630,39 @@
         </select>
       </div>
 
+      <!-- COMPACT 3-SLIDER AUDIO MIXER + AUTO-DUCKING -->
+      <div class="mixer-box">
+        <div class="mixer-head">
+          <span>🎚️ Mixer Audio &amp; Efek</span>
+          <span class="mixer-tag">Auto-Ducking Aktif</span>
+        </div>
+        <div class="mixer-grid">
+          <div class="mixer-col">
+            <div class="mixer-label-row">
+              <span>🎙️ Narasi</span>
+              <span class="mixer-val" id="valVoice">100%</span>
+            </div>
+            <input type="range" class="mixer-slider" id="sliderVoice" min="50" max="150" value="100" />
+          </div>
+          <div class="mixer-col">
+            <div class="mixer-label-row">
+              <span>🎵 BGM</span>
+              <span class="mixer-val" id="valBgm">26%</span>
+            </div>
+            <input type="range" class="mixer-slider" id="sliderBgm" min="0" max="80" value="26" />
+          </div>
+          <div class="mixer-col">
+            <div class="mixer-label-row">
+              <span>🔊 Efek SFX</span>
+              <span class="mixer-val" id="valSfx">80%</span>
+            </div>
+            <input type="range" class="mixer-slider" id="sliderSfx" min="0" max="150" value="80" />
+          </div>
+        </div>
+      </div>
+
       <button type="button" class="btn-primary" id="btnGenerate" style="width: 100%; margin-top: 12px; padding: 13px; font-size: 14px;">
-        ✨ Racik Video & Suara AI v6.4
+        ✨ Racik Video &amp; Suara AI v6.5
       </button>
     </div>
 
@@ -613,12 +708,12 @@
 
     <!-- FOOTER VERSION & SYNC INFO -->
     <footer class="app-footer" id="footerVersion">
-      <strong>AI Agent Studio v6.4</strong> • Kanvas 9:16 &amp; Share Instan • <span id="swStatusText">Memeriksa sinkronisasi...</span>
+      <strong>AI Agent Studio v6.5</strong> • Subtitle Dinamis &amp; Auto-Ducking Audio • <span id="swStatusText">Memeriksa sinkronisasi...</span>
     </footer>
   </div>
 
   <script>
-    const APP_VERSION = 'v6.4';
+    const APP_VERSION = 'v6.5';
 
     const NOW = new Date();
     const CURRENT_YEAR = NOW.getFullYear();
@@ -644,6 +739,13 @@
     const voiceSelect = document.getElementById('voiceSelect');
     const sceneCountSelect = document.getElementById('sceneCountSelect');
 
+    const sliderVoice = document.getElementById('sliderVoice');
+    const sliderBgm = document.getElementById('sliderBgm');
+    const sliderSfx = document.getElementById('sliderSfx');
+    const valVoice = document.getElementById('valVoice');
+    const valBgm = document.getElementById('valBgm');
+    const valSfx = document.getElementById('valSfx');
+
     const ideaDrawer = document.getElementById('ideaDrawer');
     const ideaHeaderYear = document.getElementById('ideaHeaderYear');
     const ideaList = document.getElementById('ideaList');
@@ -660,6 +762,7 @@
     // Storage Keys
     const LS_SETTINGS = 'ai_studio_v6_settings';
     const LS_PREFS = 'ai_studio_v6_prefs';
+    const LS_AUDIO = 'ai_studio_v6_audio';
     const LS_DRAFT = 'ai_studio_v6_draft';
     const LS_IDEAS_CACHE = 'ai_studio_v6_ideas_' + NOW.toISOString().slice(0, 10);
 
@@ -677,6 +780,24 @@
     let currentSceneIdx = 0;
     let bootDismissed = false;
 
+    let audioSettings = {
+      voice: 1.0,
+      bgm: 0.26,
+      sfx: 0.80
+    };
+    let liveVoiceGain = null;
+    let liveBgmGain = null;
+    let liveSfxGain = null;
+
+    const SPEAKER_PALETTE = [
+      '#f43f5e',
+      '#38bdf8',
+      '#a855f7',
+      '#10b981',
+      '#f97316',
+      '#ec4899'
+    ];
+
     const THEME_CONFIG = {
       satire: {
         label: 'Komedi Satir',
@@ -687,8 +808,7 @@
         sceneryRim: 'rgba(250, 204, 21, 0.25)',
         defaultVoice: 'Puck',
         defaultScenery: 'city',
-        bgmType: 'satire',
-        subMode: 'punchy'
+        bgmType: 'satire'
       },
       mystery: {
         label: 'Misteri & Konspirasi',
@@ -699,8 +819,7 @@
         sceneryRim: 'rgba(244, 63, 94, 0.28)',
         defaultVoice: 'Charon',
         defaultScenery: 'forest',
-        bgmType: 'mystery',
-        subMode: 'word-pop'
+        bgmType: 'mystery'
       },
       tech: {
         label: 'Fakta Tekno & AI',
@@ -711,8 +830,7 @@
         sceneryRim: 'rgba(56, 189, 248, 0.30)',
         defaultVoice: 'Puck',
         defaultScenery: 'grid',
-        bgmType: 'tech',
-        subMode: 'highlight'
+        bgmType: 'tech'
       },
       psych: {
         label: 'Psikologi & Refleksi',
@@ -723,8 +841,7 @@
         sceneryRim: 'rgba(52, 211, 153, 0.28)',
         defaultVoice: 'Kore',
         defaultScenery: 'park',
-        bgmType: 'psych',
-        subMode: 'highlight'
+        bgmType: 'psych'
       },
       edu: {
         label: 'Edukasi & Anak',
@@ -735,8 +852,7 @@
         sceneryRim: 'rgba(251, 191, 36, 0.30)',
         defaultVoice: 'Aoede',
         defaultScenery: 'park',
-        bgmType: 'edu',
-        subMode: 'word-pop'
+        bgmType: 'edu'
       }
     };
 
@@ -857,6 +973,38 @@
       shareReadyWrap.classList.remove('open');
     }
 
+    function syncAudioSlidersUI() {
+      const vPct = Math.round(audioSettings.voice * 100);
+      const bPct = Math.round(audioSettings.bgm * 100);
+      const sPct = Math.round(audioSettings.sfx * 100);
+      sliderVoice.value = vPct;
+      sliderBgm.value = bPct;
+      sliderSfx.value = sPct;
+      valVoice.textContent = `${vPct}%`;
+      valBgm.textContent = `${bPct}%`;
+      valSfx.textContent = `${sPct}%`;
+    }
+
+    function handleAudioSliderChange() {
+      audioSettings.voice = Number(sliderVoice.value) / 100;
+      audioSettings.bgm = Number(sliderBgm.value) / 100;
+      audioSettings.sfx = Number(sliderSfx.value) / 100;
+      syncAudioSlidersUI();
+
+      if (liveVoiceGain) liveVoiceGain.gain.value = audioSettings.voice;
+      if (liveBgmGain) liveBgmGain.gain.value = audioSettings.bgm;
+      if (liveSfxGain) liveSfxGain.gain.value = audioSettings.sfx;
+
+      invalidateRecordedVideo();
+      try {
+        localStorage.setItem(LS_AUDIO, JSON.stringify(audioSettings));
+      } catch (_) {}
+    }
+
+    [sliderVoice, sliderBgm, sliderSfx].forEach((sl) => {
+      sl.addEventListener('input', handleAudioSliderChange);
+    });
+
     async function loadSavedState() {
       ideaHeaderYear.textContent = `🔥 Ide Tren Live (${CURRENT_MONTH_NAME})`;
       try {
@@ -865,6 +1013,16 @@
         if (s.cloudName) cloudNameInput.value = s.cloudName;
         if (s.uploadPreset) uploadPresetInput.value = s.uploadPreset;
         if (s.webhookUrl) webhookUrlInput.value = s.webhookUrl;
+
+        const a = JSON.parse(localStorage.getItem(LS_AUDIO) || 'null');
+        if (a && typeof a.bgm === 'number') {
+          audioSettings = {
+            voice: typeof a.voice === 'number' ? a.voice : 1.0,
+            bgm: a.bgm,
+            sfx: typeof a.sfx === 'number' ? a.sfx : 0.80
+          };
+        }
+        syncAudioSlidersUI();
 
         const p = JSON.parse(localStorage.getItem(LS_PREFS) || '{}');
         if (p.theme) themeSelect.value = p.theme;
@@ -880,6 +1038,7 @@
           drawIdleScreen();
         }
       } catch (e) {
+        syncAudioSlidersUI();
         drawIdleScreen();
       }
     }
@@ -954,7 +1113,7 @@
           topicInput.value = text;
           savePrefs();
           ideaDrawer.classList.remove('open');
-          setStatus('✅ Topik dipilih! Klik "Racik Video & Suara AI v6.4" untuk mulai.', 'ok');
+          setStatus(`✅ Topik dipilih! Klik "Racik Video & Suara AI ${APP_VERSION}" untuk mulai.`, 'ok');
         });
         ideaList.appendChild(div);
       });
@@ -1106,7 +1265,7 @@ Balas HANYA array JSON murni berisi 4 string tanpa teks lain. Contoh: ["Ide 1", 
       return 5;
     }
 
-    function buildPromptV64(topic, sceneCountSetting, selectedTheme) {
+    function buildPromptV65(topic, sceneCountSetting, selectedTheme) {
       const isAutoCount = sceneCountSetting === 'auto';
       const fallbackCount = resolveAutoSceneCount(topic);
       const countRule = isAutoCount
@@ -1129,8 +1288,9 @@ ATURAN NASKAH & VISUAL (WAJIB DIPATUHI):
    - Babak tengah (act: "BUILD-UP"): Bangun eskalasi argumen/cerita secara padat, tajam, dan anti-basi.
    - Babak menjelang akhir (act: "CLIMAX"): Puncak fakta, plot twist, atau inti kebenaran yang paling menohok.
    - Babak terakhir (act: "PAYOFF & CTA"): Kesimpulan tajam + pancingan komentar spesifik yang relevan dengan topik.
-3. RITME TTS TANPA TEKS INSTRUKSI (ANTI-GESER):
-   - DILARANG KERAS menulis instruksi dalam tanda kurung atau simbol seperti (berbisik), [tertawa], (nada tinggi), *jeda*, atau nama pembicara di dalam teks "narration". Semua teks di "narration" dibacakan langsung oleh mesin suara!
+3. RITME TTS & LABEL PEMBICARA (ANTI-GESER):
+   - Jika babak berupa dialog tokoh (misalnya dalam cerita komedi satir atau misteri), tulis nama tokoh singkat di field "speaker" (contoh: "KAK SARI", "BOS", "NETIZEN", "ABAH"), atau kosongkan "" jika dibawakan narator.
+   - DILARANG KERAS menulis nama pembicara atau instruksi dalam tanda kurung/simbol seperti (berbisik), [tertawa], *jeda*, atau "KAK SARI:" di dalam teks "narration"! Semua teks di "narration" dibacakan langsung oleh mesin suara.
    - Kendalikan intonasi suara HANYA lewat tanda baca ritmis (—, ..., !, ?) dan huruf KAPITAL pada 1–2 kata kunci penting di tiap babak.
    - Panjang "narration" per babak WAJIB singkat & padat: 10 sampai 16 kata per babak.
 4. ANGKA DIGIT & LENCANA CALLOUT:
@@ -1156,6 +1316,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
   "scenes": [
     {
       "act": "HOOK",
+      "speaker": "",
       "headline": "JUDUL SINGKAT 2-3 KATA",
       "callout": "80%",
       "scenery": "city",
@@ -1193,7 +1354,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 
         const countLabel = sceneCountSetting === 'auto' ? 'otomatis' : `${sceneCountSetting} babak`;
         setStatus(`🧠 AI Agent sedang meracik naskah (${countLabel}) & ilustrasi berlapis...`);
-        const promptText = buildPromptV64(topic, sceneCountSetting, selectedTheme);
+        const promptText = buildPromptV65(topic, sceneCountSetting, selectedTheme);
         const rawJson = await callGeminiText(apiKey, promptText, false, true, (failedModel, nextModel) => {
           setStatus(`⏳ ${failedModel} sedang padat, beralih otomatis ke cadangan (${nextModel})...`);
         });
@@ -1245,19 +1406,30 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       const sceneries = ['city', 'grid', 'room', 'park', 'forest'];
 
       data.scenes = data.scenes.map((sc, i) => {
-        const cleanNarration = (sc.narration || sc.subtitle || 'Simak fakta menarik berikut ini!')
+        let rawNarration = (sc.narration || sc.subtitle || 'Simak fakta menarik berikut ini!')
           .replace(/\([^)]*\)/g, '')
           .replace(/\[[^\]]*\]/g, '')
           .replace(/\s+/g, ' ')
           .trim();
 
+        let speakerName = (sc.speaker || '').toString().trim().toUpperCase();
+        const prefixMatch = rawNarration.match(/^([A-Z0-9\s]{2,18}):\s*(.+)$/);
+        if (prefixMatch) {
+          if (!speakerName) speakerName = prefixMatch[1].trim();
+          rawNarration = prefixMatch[2].trim();
+        }
+        if (speakerName === 'NARATOR' || speakerName === 'NARRATOR') {
+          speakerName = '';
+        }
+
         return {
           act: (sc.act || `Babak ${i + 1}`).toUpperCase(),
+          speaker: speakerName.slice(0, 18),
           headline: (sc.headline || `BABAK ${i + 1}`).toUpperCase(),
           callout: (sc.callout || '').trim().slice(0, 14),
           scenery: sc.scenery || sceneries[i % sceneries.length],
           camera: sc.camera || cameras[i % cameras.length],
-          narration: cleanNarration,
+          narration: rawNarration,
           svg: sc.svg || defaultRichSvg(i)
         };
       });
@@ -1507,46 +1679,190 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       return out;
     }
 
-    function startProceduralBGM(ctxAudio, destNode, bgmType) {
-      const masterGain = ctxAudio.createGain();
-      masterGain.gain.value = 0.065;
-      masterGain.connect(destNode);
-
+    // ==================== FULLER BGM + AUTO-DUCKING + SFX ENGINE ====================
+    function startProceduralBGM(ctxAudio, bgmInputNode, bgmType) {
       const notesMap = {
-        satire: [261.63, 329.63, 392.00, 493.88, 392.00, 329.63],
-        mystery: [110.00, 116.54, 130.81, 116.54, 98.00, 110.00],
-        tech: [220.00, 261.63, 329.63, 440.00, 329.63, 293.66],
-        psych: [174.61, 220.00, 261.63, 329.63, 293.66, 220.00],
-        edu: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25]
+        satire: [261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 293.66, 392.00],
+        mystery: [110.00, 116.54, 130.81, 116.54, 98.00, 110.00, 123.47, 98.00],
+        tech: [220.00, 261.63, 329.63, 440.00, 329.63, 293.66, 392.00, 329.63],
+        psych: [174.61, 220.00, 261.63, 329.63, 293.66, 220.00, 196.00, 261.63],
+        edu: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 392.00, 329.63]
       };
       const seq = notesMap[bgmType] || notesMap.tech;
       let step = 0;
 
-      const intervalMs = bgmType === 'mystery' ? 650 : 380;
-      const timer = setInterval(() => {
+      const intervalMs = bgmType === 'mystery' ? 600 : 360;
+
+      const triggerNote = () => {
         if (!isPlaying) return;
         const now = ctxAudio.currentTime;
+        const freq = seq[step % seq.length];
+
+        // Main melody voice
         const osc = ctxAudio.createOscillator();
         const noteGain = ctxAudio.createGain();
-
         osc.type = bgmType === 'mystery' ? 'sawtooth' : bgmType === 'tech' ? 'triangle' : 'sine';
-        osc.frequency.setValueAtTime(seq[step % seq.length], now);
+        osc.frequency.setValueAtTime(freq, now);
 
         noteGain.gain.setValueAtTime(0.001, now);
-        noteGain.gain.exponentialRampToValueAtTime(0.28, now + 0.04);
-        noteGain.gain.exponentialRampToValueAtTime(0.001, now + (intervalMs / 1000) * 0.9);
+        noteGain.gain.exponentialRampToValueAtTime(0.42, now + 0.035);
+        noteGain.gain.exponentialRampToValueAtTime(0.001, now + (intervalMs / 1000) * 0.92);
 
         osc.connect(noteGain);
-        noteGain.connect(masterGain);
+        noteGain.connect(bgmInputNode);
         osc.start(now);
         osc.stop(now + (intervalMs / 1000));
+
+        // Warm sub-bass octave pulse every 2 steps for phone speaker clarity
+        if (step % 2 === 0) {
+          const bass = ctxAudio.createOscillator();
+          const bassGain = ctxAudio.createGain();
+          bass.type = 'triangle';
+          bass.frequency.setValueAtTime(freq * 0.5, now);
+
+          bassGain.gain.setValueAtTime(0.001, now);
+          bassGain.gain.exponentialRampToValueAtTime(0.36, now + 0.04);
+          bassGain.gain.exponentialRampToValueAtTime(0.001, now + (intervalMs / 1000) * 1.7);
+
+          bass.connect(bassGain);
+          bassGain.connect(bgmInputNode);
+          bass.start(now);
+          bass.stop(now + (intervalMs / 1000) * 1.8);
+        }
+
         step++;
-      }, intervalMs);
+      };
+
+      triggerNote();
+      const timer = setInterval(triggerNote, intervalMs);
 
       return () => {
         clearInterval(timer);
-        try { masterGain.disconnect(); } catch (_) {}
       };
+    }
+
+    function scheduleAutoDucking(ctxAudio, duckGainNode, sceneRanges, totalEndTime) {
+      const now = ctxAudio.currentTime;
+      duckGainNode.gain.setValueAtTime(1.0, now);
+
+      sceneRanges.forEach((range) => {
+        const buf = range.buffer;
+        if (!buf) return;
+        const sr = buf.sampleRate;
+        const data = buf.getChannelData(0);
+        const stepSec = 0.06;
+        const stepSamples = Math.max(1, Math.floor(sr * stepSec));
+
+        for (let offset = 0; offset < data.length; offset += stepSamples) {
+          let sumSq = 0;
+          const end = Math.min(data.length, offset + stepSamples);
+          const count = end - offset;
+          for (let i = offset; i < end; i++) {
+            const s = data[i];
+            sumSq += s * s;
+          }
+          const rms = Math.sqrt(sumSq / count);
+          const t = range.start + (offset / sr);
+          const isSpeaking = rms > 0.014;
+          const targetMult = isSpeaking ? 0.36 : 1.0;
+          const tau = isSpeaking ? 0.045 : 0.13;
+          duckGainNode.gain.setTargetAtTime(targetMult, t, tau);
+        }
+      });
+
+      duckGainNode.gain.setTargetAtTime(0.0001, totalEndTime, 0.08);
+    }
+
+    function playProceduralSFX(ctxAudio, sfxDestNode, kind, startTime) {
+      const t = Math.max(ctxAudio.currentTime + 0.01, startTime);
+
+      if (kind === 'whoosh' || kind === 'hook') {
+        // Filtered noise whoosh
+        const dur = kind === 'hook' ? 0.32 : 0.22;
+        const sampleCount = Math.floor(ctxAudio.sampleRate * dur);
+        const noiseBuf = ctxAudio.createBuffer(1, sampleCount, ctxAudio.sampleRate);
+        const ch = noiseBuf.getChannelData(0);
+        for (let i = 0; i < sampleCount; i++) {
+          ch[i] = Math.random() * 2 - 1;
+        }
+        const noise = ctxAudio.createBufferSource();
+        noise.buffer = noiseBuf;
+
+        const filter = ctxAudio.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.Q.value = 2.4;
+        filter.frequency.setValueAtTime(320, t);
+        filter.frequency.exponentialRampToValueAtTime(1900, t + dur * 0.55);
+        filter.frequency.exponentialRampToValueAtTime(480, t + dur);
+
+        const gain = ctxAudio.createGain();
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.exponentialRampToValueAtTime(0.55, t + dur * 0.35);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(sfxDestNode);
+        noise.start(t);
+        noise.stop(t + dur);
+      }
+
+      if (kind === 'hook' || kind === 'climax') {
+        // Punchy bass impact thud
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(kind === 'climax' ? 165 : 135, t);
+        osc.frequency.exponentialRampToValueAtTime(42, t + 0.28);
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.exponentialRampToValueAtTime(0.75, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.30);
+
+        osc.connect(gain);
+        gain.connect(sfxDestNode);
+        osc.start(t);
+        osc.stop(t + 0.32);
+      }
+
+      if (kind === 'pop-ding') {
+        // Crisp callout pop + bright bell ping
+        const popTime = t + 0.06;
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, popTime);
+        osc.frequency.exponentialRampToValueAtTime(1046.5, popTime + 0.08);
+
+        gain.gain.setValueAtTime(0.001, popTime);
+        gain.gain.exponentialRampToValueAtTime(0.52, popTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, popTime + 0.24);
+
+        osc.connect(gain);
+        gain.connect(sfxDestNode);
+        osc.start(popTime);
+        osc.stop(popTime + 0.26);
+      }
+
+      if (kind === 'payoff') {
+        // Upbeat two-note comedic/closing chime
+        [587.33, 880.0].forEach((freq, idx) => {
+          const nt = t + idx * 0.11;
+          const osc = ctxAudio.createOscillator();
+          const gain = ctxAudio.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, nt);
+
+          gain.gain.setValueAtTime(0.001, nt);
+          gain.gain.exponentialRampToValueAtTime(0.45, nt + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, nt + 0.22);
+
+          osc.connect(gain);
+          gain.connect(sfxDestNode);
+          osc.start(nt);
+          osc.stop(nt + 0.24);
+        });
+      }
     }
 
     function showCaptionCard(project) {
@@ -1612,7 +1928,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 
       ctx.fillStyle = '#94a3b8';
       ctx.font = '500 32px sans-serif';
-      ctx.fillText('Auto-Failover 4 Model • Latar Otomatis • Share Instan', 540, 935);
+      ctx.fillText('Subtitle Dinamis • Auto-Ducking BGM • Efek SFX', 540, 935);
     }
 
     function renderSceneFrame(sceneIdx, progress01) {
@@ -1639,7 +1955,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 
       drawSceneryLayer(sc.scenery || themeCfg.defaultScenery, themeCfg, progress01);
 
-      // Clean Video Canvas: Scene Headline only (act label hidden)
+      // Clean Video Canvas: Scene Headline only
       ctx.save();
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffffff';
@@ -1692,7 +2008,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         drawCalloutBadge(sc.callout, progress01, themeCfg.accent);
       }
 
-      drawRefinedSubtitles(sc.narration, progress01, sceneIdx, themeCfg);
+      drawDynamicSubtitles(sc, progress01, themeCfg);
     }
 
     function drawKineticStage(sceneIdx, progress01, themeCfg) {
@@ -1862,93 +2178,140 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       ctx.restore();
     }
 
-    // Refined Subtitles: Smaller, No Permanent Row Boxes, No Static CAPS Blocks, Varied Active Motion
-    function drawRefinedSubtitles(text, progress, sceneIdx, themeCfg) {
-      const words = text.split(/\s+/).filter(Boolean);
-      if (words.length === 0) return;
+    function getSpeakerBadgeColor(speaker) {
+      let hash = 0;
+      for (let i = 0; i < speaker.length; i++) {
+        hash = speaker.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return SPEAKER_PALETTE[Math.abs(hash) % SPEAKER_PALETTE.length];
+    }
 
-      const modes = ['highlight', 'word-pop', 'punchy'];
-      const mode = modes[(sceneIdx + (themeCfg.subMode ? modes.indexOf(themeCfg.subMode) : 0)) % modes.length];
+    // ==================== 2-3 WORD CHUNK SUBTITLES + SPEAKER BADGE ====================
+    function drawDynamicSubtitles(sc, progress, themeCfg) {
+      const rawWords = (sc.narration || '').split(/\s+/).filter(Boolean);
+      if (rawWords.length === 0) return;
 
-      const lines = [];
-      let currentLine = [];
-      let currentLen = 0;
+      // Group words into crisp 2-3 word chunks (max 3 words or 18 chars)
+      const chunks = [];
+      let curChunk = [];
+      let curChars = 0;
 
-      words.forEach((w) => {
-        if (currentLen + w.length > 28 && currentLine.length > 0) {
-          lines.push(currentLine);
-          currentLine = [w];
-          currentLen = w.length;
+      rawWords.forEach((word) => {
+        const upWord = word.toUpperCase();
+        if (curChunk.length >= 3 || (curChunk.length >= 2 && curChars + upWord.length > 17)) {
+          chunks.push(curChunk);
+          curChunk = [upWord];
+          curChars = upWord.length;
         } else {
-          currentLine.push(w);
-          currentLen += w.length + 1;
+          curChunk.push(upWord);
+          curChars += upWord.length + 1;
         }
       });
-      if (currentLine.length > 0) lines.push(currentLine);
+      if (curChunk.length > 0) chunks.push(curChunk);
 
-      const activeWordGlobalIdx = Math.min(words.length - 1, Math.floor(progress * words.length));
-      let globalCounter = 0;
-      const startY = 1445 - (lines.length - 1) * 34;
+      // Weighted timing per chunk based on character count
+      const chunkWeights = chunks.map((c) => Math.max(4, c.join('').length));
+      const totalWeight = chunkWeights.reduce((a, b) => a + b, 0);
+
+      let acc = 0;
+      let activeChunkIdx = chunks.length - 1;
+      let chunkLocalProg = 1;
+
+      for (let i = 0; i < chunks.length; i++) {
+        const startP = acc / totalWeight;
+        acc += chunkWeights[i];
+        const endP = acc / totalWeight;
+        if (progress >= startP && progress <= endP) {
+          activeChunkIdx = i;
+          chunkLocalProg = Math.min(1, Math.max(0, (progress - startP) / Math.max(0.001, endP - startP)));
+          break;
+        }
+      }
+
+      const activeWords = chunks[activeChunkIdx];
+      const activeWordIdx = Math.min(activeWords.length - 1, Math.floor(chunkLocalProg * activeWords.length));
+
+      // Pop-in entrance per chunk
+      const popT = Math.min(1, chunkLocalProg * 7);
+      const chunkScale = 0.90 + 0.10 * (1 - Math.pow(1 - popT, 3));
 
       ctx.save();
+
+      // 1. Speaker Badge (if scene has character dialogue)
+      if (sc.speaker) {
+        const badgeColor = getSpeakerBadgeColor(sc.speaker);
+        ctx.save();
+        ctx.translate(540, 1345);
+        ctx.font = '900 28px sans-serif';
+        const sw = ctx.measureText(sc.speaker).width;
+        const bw = sw + 44;
+        const bh = 48;
+
+        ctx.fillStyle = badgeColor;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+        ctx.shadowBlur = 12;
+        roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 12);
+        ctx.fill();
+
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#060911';
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(sc.speaker, 0, 1);
+        ctx.restore();
+      }
+
+      // 2. Crisp 2-3 Word Chunk with Thick Outline & Active Highlight
+      const subY = sc.speaker ? 1425 : 1405;
+      ctx.translate(540, subY);
+      ctx.scale(chunkScale, chunkScale);
+
+      ctx.font = '900 50px "Segoe UI", Roboto, sans-serif';
       ctx.textBaseline = 'middle';
-      ctx.textAlign = 'left';
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
 
-      lines.forEach((lineWords, lineIdx) => {
-        ctx.font = '700 34px sans-serif';
-        const spacing = 14;
-        const wordWidths = lineWords.map((w) => ctx.measureText(w).width);
-        const totalLineW = wordWidths.reduce((a, b) => a + b, 0) + Math.max(0, lineWords.length - 1) * spacing;
-        let cursorX = 540 - totalLineW / 2;
-        const y = startY + lineIdx * 64;
+      const spaceW = 18;
+      const wordWidths = activeWords.map((w) => ctx.measureText(w).width);
+      const totalW = wordWidths.reduce((a, b) => a + b, 0) + Math.max(0, activeWords.length - 1) * spaceW;
+      let cursorX = -totalW / 2;
 
-        lineWords.forEach((word, wIdx) => {
-          const wWidth = wordWidths[wIdx];
-          const isCurrent = globalCounter === activeWordGlobalIdx;
-          const isPast = globalCounter < activeWordGlobalIdx;
+      activeWords.forEach((word, idx) => {
+        const wWidth = wordWidths[idx];
+        const isCurrent = idx === activeWordIdx;
 
-          if (mode === 'word-pop' && !isCurrent && !isPast) {
-            cursorX += wWidth + spacing;
-            globalCounter++;
-            return;
-          }
+        ctx.save();
+        const wordScale = isCurrent ? 1.08 : 1.0;
+        const liftY = isCurrent ? -4 : 0;
+        ctx.translate(cursorX + wWidth / 2, liftY);
+        ctx.scale(wordScale, wordScale);
 
-          ctx.save();
-          ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
-          ctx.shadowBlur = 10;
-          ctx.shadowOffsetY = 2;
+        ctx.font = '900 50px "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
 
-          if (isCurrent) {
-            const lift = mode === 'punchy' ? -5 : -2;
-            const scale = mode === 'punchy' ? 1.09 : 1.04;
-            ctx.translate(cursorX + wWidth / 2, y + lift);
-            ctx.scale(scale, scale);
+        // Heavy dark outline for instant legibility on any background
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.92)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 4;
+        ctx.lineWidth = 11;
+        ctx.strokeStyle = '#060911';
+        ctx.strokeText(word, 0, 0);
 
-            if (mode === 'highlight') {
-              ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
-              roundRect(ctx, -wWidth / 2 - 7, -21, wWidth + 14, 42, 10);
-              ctx.fill();
-              ctx.fillStyle = '#7dd3fc';
-            } else if (mode === 'punchy') {
-              ctx.fillStyle = themeCfg.accent || '#facc15';
-            } else {
-              ctx.fillStyle = '#ffffff';
-            }
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        if (isCurrent) {
+          ctx.fillStyle = themeCfg.accent || '#facc15';
+        } else {
+          ctx.fillStyle = sc.speaker ? '#fef9c3' : '#ffffff';
+        }
+        ctx.fillText(word, 0, 0);
+        ctx.restore();
 
-            ctx.font = '800 34px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(word, 0, 1);
-          } else {
-            ctx.font = '700 34px sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillStyle = isPast ? 'rgba(241, 245, 249, 0.88)' : 'rgba(203, 213, 225, 0.62)';
-            ctx.fillText(word, cursorX, y);
-          }
-
-          ctx.restore();
-          cursorX += wWidth + spacing;
-          globalCounter++;
-        });
+        cursorX += wWidth + spaceW;
       });
 
       ctx.restore();
@@ -1983,6 +2346,9 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         try { src.stop(); } catch (_) {}
       });
       activeSources = [];
+      liveVoiceGain = null;
+      liveBgmGain = null;
+      liveSfxGain = null;
     }
 
     async function ensureAudioReady() {
@@ -2030,36 +2396,77 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       const destNode = recordMode ? ctxAudio.createMediaStreamDestination() : null;
       const outputTarget = recordMode ? destNode : ctxAudio.destination;
 
+      // Dedicated Gain Buses for Voice, BGM (+ Auto-Ducking), and SFX
+      const voiceBus = ctxAudio.createGain();
+      voiceBus.gain.value = audioSettings.voice;
+      voiceBus.connect(outputTarget);
+      if (recordMode) voiceBus.connect(ctxAudio.destination);
+
+      const bgmDuckNode = ctxAudio.createGain();
+      bgmDuckNode.gain.value = 1.0;
+
+      const bgmMasterBus = ctxAudio.createGain();
+      bgmMasterBus.gain.value = audioSettings.bgm;
+      bgmDuckNode.connect(bgmMasterBus);
+      bgmMasterBus.connect(outputTarget);
+      if (recordMode) bgmMasterBus.connect(ctxAudio.destination);
+
+      const sfxMasterBus = ctxAudio.createGain();
+      sfxMasterBus.gain.value = audioSettings.sfx;
+      sfxMasterBus.connect(outputTarget);
+      if (recordMode) sfxMasterBus.connect(ctxAudio.destination);
+
+      liveVoiceGain = voiceBus;
+      liveBgmGain = bgmMasterBus;
+      liveSfxGain = sfxMasterBus;
+
       isPlaying = true;
       activeSources = [];
 
       const themeCfg = THEME_CONFIG[currentProject.theme] || THEME_CONFIG.tech;
-      const stopBGM = startProceduralBGM(ctxAudio, outputTarget, themeCfg.bgmType);
+      const stopBGM = startProceduralBGM(ctxAudio, bgmDuckNode, themeCfg.bgmType);
 
       const startTime = ctxAudio.currentTime + 0.08;
       let cursor = startTime;
       const sceneRanges = [];
 
       sceneAudioBuffers.forEach((buf, idx) => {
+        const sc = currentProject.scenes[idx] || {};
         const src = ctxAudio.createBufferSource();
         src.buffer = buf;
-        src.connect(outputTarget);
-        if (recordMode) {
-          src.connect(ctxAudio.destination);
-        }
+        src.connect(voiceBus);
         src.start(cursor);
         activeSources.push(src);
+
+        // Schedule scene SFX (Hook impact, transitions, callout pop-ding, climax, payoff)
+        if (idx === 0) {
+          playProceduralSFX(ctxAudio, sfxMasterBus, 'hook', cursor);
+        } else if (sc.act && sc.act.includes('CLIMAX')) {
+          playProceduralSFX(ctxAudio, sfxMasterBus, 'climax', cursor);
+        } else {
+          playProceduralSFX(ctxAudio, sfxMasterBus, 'whoosh', cursor);
+        }
+
+        if (sc.callout) {
+          playProceduralSFX(ctxAudio, sfxMasterBus, 'pop-ding', cursor);
+        }
+
+        if (idx === sceneAudioBuffers.length - 1 && idx > 0) {
+          playProceduralSFX(ctxAudio, sfxMasterBus, 'payoff', cursor + Math.max(0.2, buf.duration - 0.35));
+        }
 
         sceneRanges.push({
           idx,
           start: cursor,
           end: cursor + buf.duration,
-          duration: buf.duration
+          duration: buf.duration,
+          buffer: buf
         });
         cursor += buf.duration;
       });
 
       const totalEndTime = cursor;
+      scheduleAutoDucking(ctxAudio, bgmDuckNode, sceneRanges, totalEndTime);
 
       let recorder = null;
       let recordedChunks = [];
@@ -2098,7 +2505,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       }
 
       if (!recordMode) {
-        setStatus('▶ Memutar pratinjau video & suara...');
+        setStatus('▶ Memutar pratinjau video, BGM auto-ducking & efek suara...');
       }
 
       function tick() {
@@ -2112,6 +2519,9 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         if (now >= totalEndTime) {
           isPlaying = false;
           stopBGM();
+          liveVoiceGain = null;
+          liveBgmGain = null;
+          liveSfxGain = null;
           updateProgressDots(sceneRanges.length, sceneRanges.length - 1);
           renderSceneFrame(sceneRanges.length - 1, 1);
           if (recorder && recorder.state !== 'inactive') {
