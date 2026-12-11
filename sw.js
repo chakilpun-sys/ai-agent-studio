@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ai-agent-studio-v6.3';
+const CACHE_NAME = 'ai-agent-studio-v6.4';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -44,4 +44,3 @@ self.addEventListener('fetch', (event) => {
       .catch(() => caches.match(event.request))
   );
 });
-g
