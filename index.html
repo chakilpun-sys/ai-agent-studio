@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b0f19" />
-  <link rel="manifest" href="./manifest.json?v=63" />
+  <link rel="manifest" href="./manifest.json?v=64" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>AI Agent Studio v6.3</title>
+  <title>AI Agent Studio v6.4</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -260,7 +260,6 @@
     .btn-purple { background: #7c3aed; }
     .btn-orange { background: #ea580c; }
     .btn-teal { background: #0d9488; }
-    .btn-warning { background: var(--warning); color: #0b0f19; }
     .btn-ghost {
       background: var(--card-2);
       border: 1px solid var(--border);
@@ -403,54 +402,6 @@
       border-color: var(--accent);
     }
 
-    .editor-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-top: 8px;
-    }
-
-    .scene-card {
-      background: #0d1322;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px;
-    }
-
-    .scene-card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      margin-bottom: 6px;
-    }
-
-    .act-pill {
-      font-size: 10.5px;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(99, 102, 241, 0.2);
-      color: #a5b4fc;
-      border: 1px solid rgba(99, 102, 241, 0.4);
-    }
-
-    .callout-mini {
-      width: 115px !important;
-      padding: 4px 8px !important;
-      font-size: 11.5px !important;
-      text-align: center;
-      font-weight: 700;
-      color: #facc15 !important;
-    }
-
-    .scene-narration-edit {
-      min-height: 54px;
-      font-size: 12.5px;
-      padding: 7px 9px;
-      resize: vertical;
-    }
-
     details summary {
       cursor: pointer;
       font-size: 12.5px;
@@ -474,7 +425,19 @@
       font-size: 12px;
       color: #cbd5e1;
       white-space: pre-wrap;
-      margin-top: 8px;
+      margin-top: 4px;
+    }
+
+    .app-footer {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--muted);
+      padding: 8px 4px 4px;
+      opacity: 0.88;
+    }
+
+    .app-footer strong {
+      color: var(--accent);
     }
   </style>
 </head>
@@ -488,14 +451,14 @@
         <div class="loader-bar" id="loaderBar"></div>
       </div>
       <div class="loader-status" id="loaderStatus">Menyiapkan komponen awal...</div>
-      <div class="loader-ver" id="loaderVersion">Versi v6.3</div>
+      <div class="loader-ver" id="loaderVersion">Versi v6.4</div>
     </div>
   </div>
 
   <div class="container">
     <header>
       <div class="brand">
-        <span class="brand-badge">STUDIO v6.3</span>
+        <span class="brand-badge">STUDIO v6.4</span>
         <h1>AI Agent Video Studio</h1>
       </div>
       <button type="button" class="btn-ghost" id="btnResetDraft" style="padding: 6px 10px; font-size: 11px;">🗑️ Reset Draft</button>
@@ -604,30 +567,17 @@
       </div>
 
       <button type="button" class="btn-primary" id="btnGenerate" style="width: 100%; margin-top: 12px; padding: 13px; font-size: 14px;">
-        ✨ Racik Video & Suara AI v6.3
+        ✨ Racik Video & Suara AI v6.4
       </button>
     </div>
 
-    <!-- SCENE SCRIPT & CALLOUT EDITOR CARD -->
-    <div class="card" id="editorCard" style="display: none;">
-      <div class="section-head">
-        <span class="section-title">✏️ Editor Naskah & Callout Per Babak</span>
-        <button type="button" class="btn-warning" id="btnReVoice" style="padding: 6px 10px; font-size: 11.5px;">
-          🎙️ Render Ulang Suara Saja
-        </button>
+    <!-- CAPTION & HASHTAG CARD (Clean & Compact) -->
+    <div class="card" id="captionCard" style="display: none;">
+      <div class="section-head" style="margin-bottom: 4px;">
+        <span class="section-title">📝 Caption &amp; Hashtag Auto-Post</span>
+        <button type="button" class="btn-ghost" id="btnCopyCaption" style="padding: 4px 9px; font-size: 11px;">📋 Salin</button>
       </div>
-      <div style="font-size: 11.5px; color: var(--muted); margin-bottom: 6px;">
-        Ubah teks narasi atau lencana stempel (misal: <b>80%</b>, <b>MITOS!</b>) lalu klik <b>Render Ulang Suara Saja</b> untuk narasi baru, atau langsung putar untuk perubahan callout.
-      </div>
-      <div class="editor-list" id="editorList"></div>
-
-      <div class="field-group">
-        <div class="section-head" style="margin-bottom: 4px;">
-          <label style="margin: 0;">📝 Caption & Hashtag Auto-Post</label>
-          <button type="button" class="btn-ghost" id="btnCopyCaption" style="padding: 4px 8px; font-size: 11px;">📋 Salin</button>
-        </div>
-        <div class="caption-preview" id="captionPreview"></div>
-      </div>
+      <div class="caption-preview" id="captionPreview"></div>
     </div>
 
     <!-- API & CLOUDINARY / WEBHOOK SETTINGS -->
@@ -660,10 +610,15 @@
         </button>
       </details>
     </div>
+
+    <!-- FOOTER VERSION & SYNC INFO -->
+    <footer class="app-footer" id="footerVersion">
+      <strong>AI Agent Studio v6.4</strong> • Kanvas 9:16 &amp; Share Instan • <span id="swStatusText">Memeriksa sinkronisasi...</span>
+    </footer>
   </div>
 
   <script>
-    const APP_VERSION = 'v6.3';
+    const APP_VERSION = 'v6.4';
 
     const NOW = new Date();
     const CURRENT_YEAR = NOW.getFullYear();
@@ -675,6 +630,7 @@
     const loaderBar = document.getElementById('loaderBar');
     const loaderStatus = document.getElementById('loaderStatus');
     const loaderVersion = document.getElementById('loaderVersion');
+    const swStatusText = document.getElementById('swStatusText');
 
     const canvas = document.getElementById('studioCanvas');
     const ctx = canvas.getContext('2d');
@@ -693,8 +649,7 @@
     const ideaList = document.getElementById('ideaList');
     const nichePills = document.getElementById('nichePills');
 
-    const editorCard = document.getElementById('editorCard');
-    const editorList = document.getElementById('editorList');
+    const captionCard = document.getElementById('captionCard');
     const captionPreview = document.getElementById('captionPreview');
 
     const apiKeyInput = document.getElementById('apiKeyInput');
@@ -807,25 +762,30 @@
       if (loaderVersion) {
         loaderVersion.textContent = `Versi ${APP_VERSION}`;
       }
-      // Safety fallback so loader never hangs on slow devices or SW delays
       const failSafeTimer = setTimeout(() => {
         finishBootLoader();
       }, 2400);
 
       try {
-        setBootProgress(20, 'Membaca pengaturan & draft tersimpan...');
+        setBootProgress(22, 'Membaca pengaturan & draft tersimpan...');
         await loadSavedState();
 
-        setBootProgress(55, 'Menyiapkan pratinjau kanvas 9:16...');
+        setBootProgress(58, 'Menyiapkan pratinjau kanvas 9:16...');
         await new Promise((r) => requestAnimationFrame(r));
 
-        setBootProgress(82, 'Menyelaraskan service worker & cache...');
+        setBootProgress(85, 'Menyelaraskan service worker & cache...');
         if ('serviceWorker' in navigator) {
           await Promise.race([
             navigator.serviceWorker.register('./sw.js').then((reg) => {
+              if (swStatusText) {
+                swStatusText.textContent = reg.active ? `Sinkron (${APP_VERSION})` : `Memasang ${APP_VERSION}...`;
+              }
               if (reg.installing) {
                 return new Promise((resolve) => {
-                  const done = () => resolve();
+                  const done = () => {
+                    if (swStatusText) swStatusText.textContent = `Sinkron (${APP_VERSION})`;
+                    resolve();
+                  };
                   reg.installing.addEventListener('statechange', function onChange() {
                     if (this.state === 'installed' || this.state === 'activated') {
                       done();
@@ -834,9 +794,13 @@
                   setTimeout(done, 900);
                 });
               }
-            }).catch(() => {}),
+            }).catch(() => {
+              if (swStatusText) swStatusText.textContent = `Mode Web (${APP_VERSION})`;
+            }),
             sleep(1100)
           ]);
+        } else if (swStatusText) {
+          swStatusText.textContent = `Mode Web (${APP_VERSION})`;
         }
 
         setBootProgress(100, 'Selesai dimuat');
@@ -953,12 +917,13 @@
       currentProject = null;
       sceneImages = [];
       sceneAudioBuffers = [];
-      editorCard.style.display = 'none';
+      captionCard.style.display = 'none';
+      stageLabel.textContent = 'Siap Meracik Video';
       drawIdleScreen();
       setStatus('🗑️ Draft lama dibersihkan. Siap membuat proyek baru.');
     });
 
-    // Live Trends Idea Drawer
+    // Live Trends Idea Drawer (Anti-Hang with 8s Timeout per Attempt)
     document.getElementById('btnToggleIdeas').addEventListener('click', () => {
       ideaDrawer.classList.toggle('open');
       if (ideaDrawer.classList.contains('open') && ideaList.children.length === 0) {
@@ -989,7 +954,7 @@
           topicInput.value = text;
           savePrefs();
           ideaDrawer.classList.remove('open');
-          setStatus('✅ Topik dipilih! Klik "Racik Video & Suara AI v6.3" untuk mulai.', 'ok');
+          setStatus('✅ Topik dipilih! Klik "Racik Video & Suara AI v6.4" untuk mulai.', 'ok');
         });
         ideaList.appendChild(div);
       });
@@ -1041,22 +1006,15 @@
         ? `\nWAJIB berikan sudut pandang baru yang BERBEDA dan JANGAN ulangi ide ini: ${JSON.stringify(prevIdeas)}.`
         : '';
 
-      const searchPrompt = `Hari ini adalah ${TODAY_FULL_ID}. Cari topik tren paling menarik dan relevan di Indonesia untuk kategori: ${nicheLabelMap[activeNiche] || nicheLabelMap.all}.${avoidClause}
-Buat tepat 4 ide judul video pendek (TikTok/Reels/Shorts) yang memancing rasa penasaran tinggi dalam bahasa Indonesia.
+      const searchPrompt = `Hari ini adalah ${TODAY_FULL_ID}. Buat tepat 4 ide judul video pendek viral (TikTok/Reels/Shorts) dalam bahasa Indonesia untuk kategori: ${nicheLabelMap[activeNiche] || nicheLabelMap.all}.${avoidClause}
 Balas HANYA array JSON murni berisi 4 string tanpa teks lain. Contoh: ["Ide 1", "Ide 2", "Ide 3", "Ide 4"]`;
 
       try {
-        let rawText = '';
-        try {
-          rawText = await callGeminiText(apiKey, searchPrompt, true, false);
-        } catch (_) {
-          rawText = await callGeminiText(apiKey, searchPrompt, false, true);
-        }
-
-        const match = rawText.match(/\[\s*"[\s\S]*?"\s*\]/);
+        const rawText = await callGeminiText(apiKey, searchPrompt, false, true, null, 8000);
+        const match = rawText.match(/\[[\s\S]*\]/);
         if (!match) throw new Error('Format daftar tren tidak terbaca');
-        const arr = JSON.parse(match[0]).slice(0, 4);
-        if (!Array.isArray(arr) || arr.length === 0) throw new Error('Daftar tren kosong');
+        const arr = JSON.parse(match[0]).filter((x) => typeof x === 'string' && x.trim()).slice(0, 4);
+        if (arr.length === 0) throw new Error('Daftar tren kosong');
 
         localStorage.setItem(cacheKey, JSON.stringify(arr));
         renderIdeaItems(arr, true);
@@ -1075,8 +1033,8 @@ Balas HANYA array JSON murni berisi 4 string tanpa teks lain. Contoh: ["Ide 1", 
       }
     }
 
-    // 4-Tier Multi-Model Text & JSON Failover with Smart Retry
-    async function callGeminiText(apiKey, promptText, useGoogleSearch = false, forceJson = false, onSwitchModel = null) {
+    // 4-Tier Multi-Model Text & JSON Failover with AbortController Timeout
+    async function callGeminiText(apiKey, promptText, useGoogleSearch = false, forceJson = false, onSwitchModel = null, timeoutMs = 24000) {
       const models = [
         'gemini-3.8-flash',
         'gemini-3.6-flash',
@@ -1087,6 +1045,9 @@ Balas HANYA array JSON murni berisi 4 string tanpa teks lain. Contoh: ["Ide 1", 
 
       for (let i = 0; i < models.length; i++) {
         const model = models[i];
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
           const body = {
@@ -1105,7 +1066,8 @@ Balas HANYA array JSON murni berisi 4 string tanpa teks lain. Contoh: ["Ide 1", 
           const res = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
+            body: JSON.stringify(body),
+            signal: controller.signal
           });
 
           const data = await res.json();
@@ -1118,14 +1080,16 @@ Balas HANYA array JSON murni berisi 4 string tanpa teks lain. Contoh: ["Ide 1", 
           if (!text.trim()) throw new Error('Respons AI kosong');
           return text;
         } catch (err) {
-          lastErr = err;
+          lastErr = err.name === 'AbortError' ? new Error('Waktu tunggu habis') : err;
           if (i < models.length - 1) {
             const nextModel = models[i + 1];
             if (onSwitchModel) {
               onSwitchModel(model, nextModel);
             }
-            await sleep(1400);
+            await sleep(900);
           }
+        } finally {
+          clearTimeout(timer);
         }
       }
       throw lastErr || new Error('Semua jalur model AI sedang sibuk');
@@ -1142,7 +1106,7 @@ Balas HANYA array JSON murni berisi 4 string tanpa teks lain. Contoh: ["Ide 1", 
       return 5;
     }
 
-    function buildPromptV63(topic, sceneCountSetting, selectedTheme) {
+    function buildPromptV64(topic, sceneCountSetting, selectedTheme) {
       const isAutoCount = sceneCountSetting === 'auto';
       const fallbackCount = resolveAutoSceneCount(topic);
       const countRule = isAutoCount
@@ -1229,7 +1193,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 
         const countLabel = sceneCountSetting === 'auto' ? 'otomatis' : `${sceneCountSetting} babak`;
         setStatus(`🧠 AI Agent sedang meracik naskah (${countLabel}) & ilustrasi berlapis...`);
-        const promptText = buildPromptV63(topic, sceneCountSetting, selectedTheme);
+        const promptText = buildPromptV64(topic, sceneCountSetting, selectedTheme);
         const rawJson = await callGeminiText(apiKey, promptText, false, true, (failedModel, nextModel) => {
           setStatus(`⏳ ${failedModel} sedang padat, beralih otomatis ke cadangan (${nextModel})...`);
         });
@@ -1250,75 +1214,16 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 
         currentProject = parsed;
         saveDraftProject(parsed);
-        renderSceneEditor(parsed);
+        showCaptionCard(parsed);
         updateProgressDots(parsed.scenes.length, 0);
         renderSceneFrame(0, 0.25);
 
-        setStatus(`✅ Selesai! ${parsed.scenes.length} babak siap diputar, diedit, atau dibagikan.`, 'ok');
+        setStatus(`✅ Selesai! ${parsed.scenes.length} babak siap diputar, diunduh, atau dibagikan.`, 'ok');
       } catch (err) {
         console.error(err);
         setStatus(`❌ Gagal meracik: ${err.message}`, 'err');
       } finally {
         btnGen.disabled = false;
-      }
-    });
-
-    function syncEditorInputsToProject() {
-      if (!currentProject) return false;
-      const cards = editorList.querySelectorAll('.scene-card');
-      let narrationChanged = false;
-
-      cards.forEach((card, idx) => {
-        const sc = currentProject.scenes[idx];
-        if (!sc) return;
-        const nextCallout = card.querySelector('.callout-mini').value.trim();
-        const nextNarration = card.querySelector('.scene-narration-edit').value.trim();
-
-        if (sc.callout !== nextCallout) {
-          sc.callout = nextCallout;
-          invalidateRecordedVideo();
-        }
-        if (nextNarration && sc.narration !== nextNarration) {
-          sc.narration = nextNarration;
-          narrationChanged = true;
-          invalidateRecordedVideo();
-        }
-      });
-
-      saveDraftProject(currentProject);
-      return narrationChanged;
-    }
-
-    document.getElementById('btnReVoice').addEventListener('click', async () => {
-      if (!currentProject) return;
-      const apiKey = apiKeyInput.value.trim();
-      if (!apiKey) {
-        setStatus('⚠️ Gemini API Key dibutuhkan untuk merender ulang suara.', 'err');
-        return;
-      }
-
-      stopPlayback();
-      syncEditorInputsToProject();
-      invalidateRecordedVideo();
-      const btnRe = document.getElementById('btnReVoice');
-      btnRe.disabled = true;
-
-      try {
-        const activeVoice = voiceSelect.value !== 'auto'
-          ? voiceSelect.value
-          : (THEME_CONFIG[currentProject.theme]?.defaultVoice || 'Puck');
-        currentProject.voice = activeVoice;
-
-        setStatus(`🎙️ Merender ulang suara (${activeVoice}) sesuai naskah yang diedit...`);
-        sceneAudioBuffers = await generateAndSliceTTS(apiKey, currentProject.scenes, activeVoice);
-
-        saveDraftProject(currentProject);
-        renderSceneFrame(currentSceneIdx || 0, 0.25);
-        setStatus('✅ Suara narator berhasil diperbarui tanpa mengulang gambar!', 'ok');
-      } catch (err) {
-        setStatus(`❌ Gagal render ulang suara: ${err.message}`, 'err');
-      } finally {
-        btnRe.disabled = false;
       }
     });
 
@@ -1347,7 +1252,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
           .trim();
 
         return {
-          act: (sc.act || (i === 0 ? 'HOOK' : i === data.scenes.length - 1 ? 'PAYOFF & CTA' : 'BUILD-UP')).toUpperCase(),
+          act: (sc.act || `Babak ${i + 1}`).toUpperCase(),
           headline: (sc.headline || `BABAK ${i + 1}`).toUpperCase(),
           callout: (sc.callout || '').trim().slice(0, 14),
           scenery: sc.scenery || sceneries[i % sceneries.length],
@@ -1479,7 +1384,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
           if (i < ttsModels.length - 1) {
             const nextModel = ttsModels[i + 1];
             setStatus(`⏳ Suara utama padat, beralih ke cadangan (${nextModel})...`);
-            await sleep(1400);
+            await sleep(1200);
           }
         }
       }
@@ -1644,38 +1549,8 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       };
     }
 
-    function renderSceneEditor(project) {
-      editorCard.style.display = 'block';
-      editorList.innerHTML = '';
-
-      project.scenes.forEach((sc, idx) => {
-        const div = document.createElement('div');
-        div.className = 'scene-card';
-        div.innerHTML = `
-          <div class="scene-card-top">
-            <span class="act-pill">Babak ${idx + 1} • ${escapeHtml(sc.act)}</span>
-            <input type="text" class="callout-mini" value="${escapeHtml(sc.callout || '')}" placeholder="Callout (misal 80%)" maxlength="14" />
-          </div>
-          <textarea class="scene-narration-edit" rows="2">${escapeHtml(sc.narration)}</textarea>
-        `;
-        editorList.appendChild(div);
-      });
-
-      editorList.oninput = (e) => {
-        invalidateRecordedVideo();
-        if (e.target.classList.contains('callout-mini') && currentProject) {
-          const cards = Array.from(editorList.querySelectorAll('.scene-card'));
-          const idx = cards.findIndex((c) => c.contains(e.target));
-          if (idx >= 0 && currentProject.scenes[idx]) {
-            currentProject.scenes[idx].callout = e.target.value.trim();
-            saveDraftProject(currentProject);
-            if (!isPlaying) {
-              renderSceneFrame(idx, 0.55);
-            }
-          }
-        }
-      };
-
+    function showCaptionCard(project) {
+      captionCard.style.display = 'block';
       captionPreview.textContent = project.fullCaption || `${project.title}\n\n${project.description}\n\n${project.hashtags}`;
     }
 
@@ -1696,7 +1571,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
     }
 
     async function restoreDraftProject(draft) {
-      renderSceneEditor(draft);
+      showCaptionCard(draft);
       updateProgressDots(draft.scenes.length, 0);
       sceneImages = await Promise.all(draft.scenes.map((sc) => svgToImage(sc.svg)));
       renderSceneFrame(0, 0.25);
@@ -1711,7 +1586,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         progressDots.appendChild(dot);
       }
       if (currentProject && currentProject.scenes[activeIdx]) {
-        stageLabel.textContent = `Babak ${activeIdx + 1}/${total} • ${currentProject.scenes[activeIdx].act}`;
+        stageLabel.textContent = `Babak ${activeIdx + 1} dari ${total}`;
       }
     }
 
@@ -1764,7 +1639,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 
       drawSceneryLayer(sc.scenery || themeCfg.defaultScenery, themeCfg, progress01);
 
-      // Clean Video Canvas: Scene Headline only (act label hidden from video canvas)
+      // Clean Video Canvas: Scene Headline only (act label hidden)
       ctx.save();
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffffff';
@@ -2020,7 +1895,6 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       ctx.textAlign = 'left';
 
       lines.forEach((lineWords, lineIdx) => {
-        // Compute line width using base font so spacing stays clean
         ctx.font = '700 34px sans-serif';
         const spacing = 14;
         const wordWidths = lineWords.map((w) => ctx.measureText(w).width);
@@ -2113,8 +1987,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 
     async function ensureAudioReady() {
       if (!currentProject) return false;
-      const narrationChanged = syncEditorInputsToProject();
-      if (!narrationChanged && sceneAudioBuffers.length === currentProject.scenes.length) {
+      if (sceneAudioBuffers.length === currentProject.scenes.length) {
         return true;
       }
 
