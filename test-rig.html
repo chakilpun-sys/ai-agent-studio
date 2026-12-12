@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Fase 0 — Uji Rig & FPS Studio (720x1280)</title>
+  <title>Fase 0 Revisi — Uji Rig & Profiler 30 FPS (720x1280)</title>
   <style>
     :root {
       --bg: #141211;
@@ -74,7 +74,7 @@
       pointer-events: none;
       font-size: 11px;
       font-weight: 700;
-      background: rgba(20, 18, 17, 0.78);
+      background: rgba(20, 18, 17, 0.82);
       padding: 5px 9px;
       border-radius: 8px;
       border: 1px solid rgba(255,255,255,0.12);
@@ -111,7 +111,7 @@
       border: 1px solid var(--border);
       background: #2b2522;
       color: var(--text);
-      padding: 10px 10px;
+      padding: 10px 8px;
       border-radius: 10px;
       font-size: 12px;
       font-weight: 700;
@@ -129,15 +129,15 @@
       color: #fff;
       border-color: #a82e2e;
     }
+    button.accent {
+      background: var(--accent);
+      color: #141211;
+      border-color: #c99b2e;
+    }
     button.blue {
       background: var(--blue);
       color: #fff;
       border-color: #295da8;
-    }
-    button.active {
-      background: var(--accent);
-      color: #141211;
-      border-color: #c99b2e;
     }
     .toggle-row {
       display: flex;
@@ -154,72 +154,111 @@
       height: 20px;
       accent-color: var(--accent);
     }
+    .fps-chart {
+      display: grid;
+      grid-template-columns: repeat(15, 1fr);
+      align-items: end;
+      gap: 3px;
+      height: 64px;
+      background: #141211;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 6px 4px 6px;
+    }
+    .fps-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      gap: 2px;
+    }
+    .fps-bar {
+      width: 100%;
+      background: var(--ok);
+      border-radius: 2px 2px 0 0;
+      min-height: 2px;
+      transition: height 0.2s;
+    }
+    .fps-bar.warn { background: var(--accent); }
+    .fps-bar.bad { background: var(--danger); }
+    .fps-lbl {
+      font-size: 8px;
+      color: var(--muted);
+    }
     .report-box {
       background: #141211;
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px 12px;
-      font-size: 12px;
+      font-size: 11.5px;
       line-height: 1.55;
       white-space: pre-line;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
-    .badge-ok { color: var(--ok); font-weight: 700; }
-    .badge-warn { color: var(--accent); font-weight: 700; }
-    .badge-bad { color: var(--danger); font-weight: 700; }
   </style>
 </head>
 <body>
 
   <header>
-    <h1>Fase 0 — Prototipe Cutout Rig (720×1280)</h1>
-    <p>Uji adegan kakek 15 detik, 7 aksi awal, 6 ekspresi, kamera zoom, tanaman tumbuh, pintu berayun, serta pengukuran FPS langsung dari MediaRecorder.</p>
+    <h1>Fase 0 Revisi — Cutout Rig & Profiler 30 FPS</h1>
+    <p>Pengunci 30 fps presisi, soket corong kaleng siram, 6 ekspresi berganti, anatomi tangan/pergelangan, hujan berulang (tiled), dan penampang bawah tanah 1/3 layar.</p>
   </header>
 
   <div class="stage-wrap">
     <canvas id="stage" width="720" height="1280"></canvas>
     <div class="hud-live">
       <span id="hudTime">0.0s / 15.0s</span>
-      <span id="hudFps">FPS: --</span>
+      <span id="hudFps">30 FPS LOCK</span>
       <span id="hudMode">PREVIEW</span>
     </div>
   </div>
 
   <div class="panel">
-    <div class="panel-title">1. Pengujian Resmi 15 Detik & Perekaman</div>
+    <div class="panel-title">1. Pengujian Resmi 15 Detik & Rekap 3× Jalan (Putaran 5)</div>
     <div class="btn-row">
       <button id="btnPlay15" class="primary">▶️ Putar 15 Detik</button>
-      <button id="btnRec15" class="record">⏺️ Rekam 15 Detik + Ukur FPS</button>
+      <button id="btnRec15" class="record">⏺️ Rekam 1× (15d)</button>
     </div>
+    <button id="btnRec3x" class="accent">🔁 Jalankan Uji 3× Beruntun + Hitung Median</button>
     <button id="btnDownload" class="blue" style="display:none;">⬇️ Unduh Video Hasil Rekaman</button>
 
     <div class="toggle-row">
-      <span>Bayangan Datar 12% di Semua Bagian</span>
-      <input type="checkbox" id="chkShading" checked />
-    </div>
-    <div class="toggle-row">
       <span>Beban Berat (Keramaian Siluet + Hujan)</span>
       <input type="checkbox" id="chkHeavy" />
+    </div>
+    <div class="toggle-row">
+      <span>Bayangan Datar 12% di Semua Bagian</span>
+      <input type="checkbox" id="chkShading" checked />
     </div>
     <div class="toggle-row">
       <span>Tampilkan Garis Area Aman (Safe Zone)</span>
       <input type="checkbox" id="chkSafeZone" />
     </div>
 
-    <div class="panel-title">2. Hasil Pengukuran FPS (Salin untuk Putaran 4)</div>
-    <div id="reportBox" class="report-box">Belum ada hasil rekaman. Tekan "⏺️ Rekam 15 Detik + Ukur FPS" dengan Bayangan Datar ON, lalu ulangi dengan Bayangan Datar OFF.</div>
-    <button id="btnCopyReport">📋 Salin Angka Hasil Uji</button>
+    <div class="panel-title">2. Grafik FPS per Detik (Detik 1 – 15)</div>
+    <div id="fpsChart" class="fps-chart"></div>
+
+    <div class="panel-title">3. Laporan Median 3× Jalan & Persentil (Siap Salin)</div>
+    <div id="reportBox" class="report-box">Belum ada data uji.
+1. Jalankan "🔁 Jalankan Uji 3× Beruntun" dengan Beban Berat OFF (Adegan Standar).
+2. Lalu centang "Beban Berat (Keramaian Siluet + Hujan)" dan jalankan "🔁 Jalankan Uji 3× Beruntun" sekali lagi.</div>
+    <div class="btn-row">
+      <button id="btnCopyReport">📋 Salin Laporan</button>
+      <button id="btnResetRuns">🗑️ Reset Riwayat 3×</button>
+    </div>
   </div>
 
   <div class="panel">
-    <div class="panel-title">3. Uji Manual 7 Aksi Awal (Mode Bebas)</div>
+    <div class="panel-title">4. Uji Manual 7 Aksi Awal</div>
     <div class="btn-grid-3" id="actionButtons"></div>
 
-    <div class="panel-title">4. Uji Manual 6 Ekspresi & Kamera</div>
+    <div class="panel-title">5. Uji Manual 6 Ekspresi & Kamera</div>
     <div class="btn-grid-3" id="exprButtons"></div>
     <div class="btn-grid-3">
       <button data-cam="normal">🎥 Normal</button>
       <button data-cam="zoom_in">🔍 Zoom In</button>
-      <button data-cam="focus_plant">🌱 Fokus Bibit</button>
+      <button data-cam="focus_plant">🌱 Fokus Akar</button>
     </div>
   </div>
 
@@ -233,7 +272,8 @@
   const W = 720;
   const H = 1280;
   const TARGET_FPS = 30;
-  const GROUND_Y = 920; // Di atas 18% safe zone bawah (1050px)
+  const FRAME_INTERVAL_MS = 1000 / TARGET_FPS; // 33.333 ms
+  const GROUND_Y = 850; // 1/3 bawah layar (430px) untuk penampang bawah tanah
 
   const STYLE = {
     stroke: '#2B1E1A',
@@ -244,9 +284,11 @@
     sarung: '#3A7BD5',
     sarungStripe: '#2B5EA8',
     shoe: '#5C3A21',
-    sky: '#8EC9F0',
-    soil: '#8B5A3C',
-    soilDeep: '#6E442B',
+    skyDay: '#8EC9F0',
+    skyRain: '#6F869E',
+    soilTop: '#8B5A3C',
+    soilMid: '#75492F',
+    soilDeep: '#5C3722',
     grass: '#6DBE45',
     red: '#D64545',
     blue: '#3A7BD5',
@@ -257,7 +299,7 @@
   };
 
   // =========================================================================
-  // 2. ENGINE TWEENING & MATEMATIKA MURNI (TANPA DEPENDENSI)
+  // 2. ENGINE TWEENING & MATEMATIKA MURNI (ZERO-GC)
   // =========================================================================
   const Tween = {
     clamp(v, min, max) {
@@ -280,7 +322,6 @@
     }
   };
 
-  // Cadangan roundRect untuk WebView Android lama
   function drawRoundRect(ctx, x, y, w, h, r) {
     const radius = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
@@ -317,24 +358,22 @@
   }
 
   // =========================================================================
-  // 3. PROPORSI TOKOH (4 KEPALA) & CACHE PATH2D
+  // 3. PROPORSI TOKOH (4 KEPALA) & CACHE PATH2D (TERMASUK TANGAN & PERGELANGAN)
   // =========================================================================
   const HEAD_H = 74;
   const RIG = {
-    headW: HEAD_H * 1.1,      // 81.4
-    headH: HEAD_H * 1.0,      // 74.0
-    torsoW: HEAD_H * 0.86,    // 63.6
-    torsoH: HEAD_H * 1.3,     // 96.2
-    thighLen: HEAD_H * 0.85,  // 62.9
-    shinLen: HEAD_H * 0.85,   // 62.9
+    headW: HEAD_H * 1.1,
+    headH: HEAD_H * 1.0,
+    torsoW: HEAD_H * 0.86,
+    torsoH: HEAD_H * 1.3,
+    thighLen: HEAD_H * 0.85,
+    shinLen: HEAD_H * 0.85,
     legW: 24,
-    upperArmLen: HEAD_H * 0.65, // 48.1
-    foreArmLen: HEAD_H * 0.65,  // 48.1
-    armW: 20,
-    handR: (HEAD_H * 0.25) * 0.55 // ~10.2
+    upperArmLen: HEAD_H * 0.65,
+    foreArmLen: HEAD_H * 0.65,
+    armW: 20
   };
 
-  // Pre-build Path2D untuk semua segmen tubuh & bayangan datar 12%
   const PART_PATHS = (() => {
     const head = makeRoundedPartPath(-RIG.headW / 2, -RIG.headH, RIG.headW, RIG.headH, 26);
     const headShade = makeRoundedPartPath(-RIG.headW / 2, -RIG.headH, RIG.headW * 0.34, RIG.headH, 20);
@@ -354,18 +393,47 @@
     const upperArm = makeRoundedPartPath(-RIG.armW / 2, -4, RIG.armW, RIG.upperArmLen + 8, 10);
     const upperArmShade = makeRoundedPartPath(-RIG.armW / 2, -4, RIG.armW * 0.38, RIG.upperArmLen + 8, 7);
 
-    const foreArm = makeRoundedPartPath(-RIG.armW * 0.45, -4, RIG.armW * 0.9, RIG.foreArmLen + 8, 9);
-    const foreArmShade = makeRoundedPartPath(-RIG.armW * 0.45, -4, RIG.armW * 0.36, RIG.foreArmLen + 8, 6);
+    // Lengan bawah meruncing alami ke pergelangan (bukan batang lurus)
+    const foreArm = new Path2D();
+    const faLen = RIG.foreArmLen + 4;
+    foreArm.moveTo(-9, -2);
+    foreArm.quadraticCurveTo(-9, -8, 0, -8);
+    foreArm.quadraticCurveTo(9, -8, 9, -2);
+    foreArm.lineTo(6.5, faLen);
+    foreArm.quadraticCurveTo(0, faLen + 4, -6.5, faLen);
+    foreArm.closePath();
 
+    const foreArmShade = new Path2D();
+    foreArmShade.moveTo(-9, -2);
+    foreArmShade.lineTo(-2, -2);
+    foreArmShade.lineTo(-1.5, faLen + 1);
+    foreArmShade.lineTo(-6.5, faLen);
+    foreArmShade.closePath();
+
+    // Telapak tangan anatomis + ibu jari (menyatu mulus dengan pergelangan)
     const hand = new Path2D();
-    hand.arc(0, 0, RIG.handR, 0, Math.PI * 2);
+    hand.moveTo(-6.5, -2);
+    hand.lineTo(6.5, -2);
+    hand.quadraticCurveTo(13, 2, 13, 8);     // Ibu jari menonjol di depan
+    hand.quadraticCurveTo(13, 13, 8, 13);
+    hand.lineTo(8, 21);                      // Jari-jari mengepal/rileks
+    hand.quadraticCurveTo(8, 26, 1, 26);
+    hand.lineTo(-4, 26);
+    hand.quadraticCurveTo(-9, 25, -8.5, 16); // Punggung tangan
+    hand.lineTo(-6.5, -2);
+    hand.closePath();
 
     const handShade = new Path2D();
-    handShade.arc(0, 0, RIG.handR, Math.PI * 0.6, Math.PI * 1.5);
+    handShade.moveTo(-6.5, -2);
+    handShade.lineTo(-1, -2);
+    handShade.lineTo(-2, 26);
+    handShade.lineTo(-4, 26);
+    handShade.quadraticCurveTo(-9, 25, -8.5, 16);
+    handShade.closePath();
 
-    // Kaleng siram
-    const canBody = makeRoundedPartPath(-20, -14, 40, 30, 6);
-    const canShade = makeRoundedPartPath(-20, 4, 40, 12, 4);
+    // Badan kaleng siram
+    const canBody = makeRoundedPartPath(-22, -15, 44, 30, 6);
+    const canShade = makeRoundedPartPath(-22, 3, 44, 12, 4);
 
     return {
       head, headShade,
@@ -381,42 +449,51 @@
   })();
 
   // =========================================================================
-  // 4. OFFSCREEN CANVAS: LATAR STATIS & KERAMAIAN SILUET
+  // 4. OFFSCREEN CANVAS: LATAR CERAH, LATAR HUJAN, SILUET & TILED RAIN
   // =========================================================================
-  const bgCanvas = document.createElement('canvas');
-  bgCanvas.width = W;
-  bgCanvas.height = H;
-  const bgCtx = bgCanvas.getContext('2d');
+  const bgDayCanvas = document.createElement('canvas');
+  bgDayCanvas.width = W;
+  bgDayCanvas.height = H;
 
-  function buildStaticBackground() {
-    const c = bgCtx;
+  const bgRainCanvas = document.createElement('canvas');
+  bgRainCanvas.width = W;
+  bgRainCanvas.height = H;
+
+  function buildStaticBackground(targetCanvas, isRainy) {
+    const c = targetCanvas.getContext('2d');
     c.lineCap = 'round';
     c.lineJoin = 'round';
     c.strokeStyle = STYLE.stroke;
     c.lineWidth = STYLE.lineWidth;
 
-    // Langit siang
-    c.fillStyle = STYLE.sky;
+    // Langit (cerah atau mendung hujan)
+    c.fillStyle = isRainy ? STYLE.skyRain : STYLE.skyDay;
     c.fillRect(0, 0, W, GROUND_Y);
 
-    // Matahari pagi
-    c.fillStyle = STYLE.yellow;
-    c.beginPath();
-    c.arc(560, 220, 46, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
+    // Matahari HANYA muncul saat cerah (disembunyikan saat hujan sesuai syarat 8)
+    if (!isRainy) {
+      c.fillStyle = STYLE.yellow;
+      c.beginPath();
+      c.arc(565, 210, 44, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    }
 
-    // Awan flat vector
-    drawCloud(c, 190, 230, 1.0);
-    drawCloud(c, 450, 310, 0.8);
+    // Awan (lebih gelap/mendung saat hujan)
+    const cloudColor = isRainy ? '#B5C2CF' : '#FFFFFF';
+    drawCloud(c, 190, 215, 1.0, cloudColor);
+    drawCloud(c, 470, 275, 0.9, cloudColor);
+    if (isRainy) {
+      drawCloud(c, 330, 185, 1.05, '#9AA9B8');
+    }
 
     // Bukit jauh
-    c.fillStyle = '#79BD57';
+    c.fillStyle = isRainy ? '#5D9943' : '#79BD57';
     c.beginPath();
     c.moveTo(0, GROUND_Y);
-    c.lineTo(0, 740);
-    c.quadraticCurveTo(220, 650, 440, 750);
-    c.quadraticCurveTo(600, 680, W, 730);
+    c.lineTo(0, 685);
+    c.quadraticCurveTo(220, 605, 440, 695);
+    c.quadraticCurveTo(600, 630, W, 675);
     c.lineTo(W, GROUND_Y);
     c.closePath();
     c.fill();
@@ -425,37 +502,40 @@
     // Pagar kayu latar belakang
     c.fillStyle = '#C99663';
     for (let px = 280; px <= 680; px += 46) {
-      drawRoundRect(c, px, 835, 16, 85, 4);
+      drawRoundRect(c, px, 765, 16, 85, 4);
       c.fill();
       c.stroke();
     }
-    drawRoundRect(c, 270, 858, 420, 12, 4);
+    drawRoundRect(c, 270, 788, 420, 12, 4);
     c.fill();
     c.stroke();
 
-    // Rumah sederhana di sisi kiri (kusén pintu)
+    // Rumah di sisi kiri
     c.fillStyle = '#E8D5B7';
-    drawRoundRect(c, 35, 560, 225, 360, 8);
+    drawRoundRect(c, 35, 500, 225, 350, 8);
     c.fill();
     c.stroke();
 
     // Atap rumah
     c.fillStyle = STYLE.red;
     c.beginPath();
-    c.moveTo(20, 565);
-    c.lineTo(148, 465);
-    c.lineTo(278, 565);
+    c.moveTo(20, 505);
+    c.lineTo(148, 405);
+    c.lineTo(278, 505);
     c.closePath();
     c.fill();
     c.stroke();
 
-    // Lubang pintu gelap (saat pintu berayun terbuka)
+    // Lubang pintu gelap
     c.fillStyle = '#3B2C26';
-    drawRoundRect(c, 118, 675, 92, 245, 4);
+    drawRoundRect(c, 118, 610, 92, 240, 4);
     c.fill();
     c.stroke();
 
-    // Rumput permukaan
+    // =====================================================================
+    // PENAMPANG BAWAH TANAH (1/3 BAWAH LAYAR: y = 850 .. 1280 = 430 px)
+    // =====================================================================
+    // Lapisan 1: Rumput permukaan
     c.fillStyle = STYLE.grass;
     c.fillRect(0, GROUND_Y, W, 24);
     c.beginPath();
@@ -463,41 +543,67 @@
     c.lineTo(W, GROUND_Y);
     c.stroke();
 
-    // Potongan melintang tanah (Cross-Section)
-    c.fillStyle = STYLE.soil;
-    c.fillRect(0, GROUND_Y + 24, W, 115);
+    // Rumput kecil di permukaan
+    for (let gx = 40; gx <= 680; gx += 75) {
+      if (Math.abs(gx - 455) < 55) continue; // Kosongkan area petak tanam
+      c.beginPath();
+      c.moveTo(gx, GROUND_Y);
+      c.lineTo(gx - 6, GROUND_Y - 12);
+      c.moveTo(gx + 6, GROUND_Y);
+      c.lineTo(gx + 11, GROUND_Y - 10);
+      c.stroke();
+    }
+
+    // Lapisan 2: Tanah subur atas (874 .. 1035)
+    c.fillStyle = STYLE.soilTop;
+    c.fillRect(0, GROUND_Y + 24, W, 161);
     c.beginPath();
     c.moveTo(0, GROUND_Y + 24);
     c.lineTo(W, GROUND_Y + 24);
     c.stroke();
 
-    // Lapisan tanah dalam
-    c.fillStyle = STYLE.soilDeep;
-    c.fillRect(0, GROUND_Y + 139, W, H - (GROUND_Y + 139));
+    // Cekungan lubang tanam di x = 455
+    c.fillStyle = '#6B4229';
     c.beginPath();
-    c.moveTo(0, GROUND_Y + 139);
-    c.lineTo(W, GROUND_Y + 139);
+    c.ellipse(455, GROUND_Y + 24, 38, 12, 0, 0, Math.PI);
+    c.fill();
+
+    // Lapisan 3: Tanah dalam (1035 .. 1280)
+    c.fillStyle = STYLE.soilMid;
+    c.fillRect(0, GROUND_Y + 185, W, 115);
+    c.beginPath();
+    c.moveTo(0, GROUND_Y + 185);
+    c.quadraticCurveTo(360, GROUND_Y + 172, W, GROUND_Y + 188);
     c.stroke();
 
-    // Batu-batu kecil di cross-section tanah
+    // Lapisan 4: Dasar bumi (1150 .. 1280)
+    c.fillStyle = STYLE.soilDeep;
+    c.fillRect(0, GROUND_Y + 300, W, H - (GROUND_Y + 300));
+    c.beginPath();
+    c.moveTo(0, GROUND_Y + 300);
+    c.quadraticCurveTo(360, GROUND_Y + 312, W, GROUND_Y + 296);
+    c.stroke();
+
+    // Batu-batu & kerikil di penampang bawah tanah
     const pebbles = [
-      [120, 980, 14], [260, 1010, 10], [490, 975, 16],
-      [610, 1015, 11], [380, 1020, 9], [180, 1025, 12]
+      [95, 920, 15], [230, 965, 11], [610, 930, 17],
+      [150, 1085, 18], [320, 1110, 12], [585, 1075, 15],
+      [210, 1205, 20], [520, 1215, 16], [645, 1175, 12]
     ];
-    c.fillStyle = '#5A3722';
+    c.fillStyle = '#4A2B1A';
     for (const [bx, by, br] of pebbles) {
       c.beginPath();
-      c.ellipse(bx, by, br, br * 0.65, 0.2, 0, Math.PI * 2);
+      c.ellipse(bx, by, br, br * 0.62, 0.25, 0, Math.PI * 2);
       c.fill();
       c.stroke();
     }
   }
 
-  function drawCloud(c, x, y, s) {
+  function drawCloud(c, x, y, s, color) {
     c.save();
     c.translate(x, y);
     c.scale(s, s);
-    c.fillStyle = '#FFFFFF';
+    c.fillStyle = color;
     c.beginPath();
     c.arc(-30, 0, 24, 0, Math.PI * 2);
     c.arc(0, -10, 32, 0, Math.PI * 2);
@@ -508,36 +614,57 @@
     c.restore();
   }
 
-  // Offscreen canvas untuk lapisan siluet keramaian (uji beban berat)
+  // Lapisan siluet keramaian di offscreen canvas
   const crowdCanvas = document.createElement('canvas');
   crowdCanvas.width = W;
-  crowdCanvas.height = 220;
+  crowdCanvas.height = 210;
   const crowdCtx = crowdCanvas.getContext('2d');
 
   function buildCrowdSilhouette() {
     const c = crowdCtx;
-    c.clearRect(0, 0, W, 220);
+    c.clearRect(0, 0, W, 210);
     c.fillStyle = 'rgba(43, 30, 26, 0.34)';
     for (let i = 0; i < 11; i++) {
       const cx = 55 + i * 62;
-      const ch = 125 + (i % 3) * 16;
-      // Badan siluet
-      drawRoundRect(c, cx - 22, 220 - ch + 38, 44, ch - 38, 16);
+      const ch = 120 + (i % 3) * 16;
+      drawRoundRect(c, cx - 22, 210 - ch + 36, 44, ch - 36, 16);
       c.fill();
-      // Kepala siluet
       c.beginPath();
-      c.arc(cx, 220 - ch + 18, 20, 0, Math.PI * 2);
+      c.arc(cx, 210 - ch + 18, 19, 0, Math.PI * 2);
       c.fill();
     }
   }
 
-  buildStaticBackground();
+  // Kanvas ubin hujan (Tiled Rain Pattern) untuk performa tinggi
+  const rainTileCanvas = document.createElement('canvas');
+  rainTileCanvas.width = 360;
+  rainTileCanvas.height = 640;
+  const rainTileCtx = rainTileCanvas.getContext('2d');
+
+  function buildRainTile() {
+    const c = rainTileCtx;
+    c.clearRect(0, 0, 360, 640);
+    c.strokeStyle = 'rgba(228, 242, 255, 0.72)';
+    c.lineWidth = 2.5;
+    c.lineCap = 'round';
+    c.beginPath();
+    for (let i = 0; i < 26; i++) {
+      const rx = (i * 67 + 19) % 350;
+      const ry = (i * 113 + 23) % 615;
+      c.moveTo(rx, ry);
+      c.lineTo(rx - 5, ry + 22);
+    }
+    c.stroke();
+  }
+
+  buildStaticBackground(bgDayCanvas, false);
+  buildStaticBackground(bgRainCanvas, true);
   buildCrowdSilhouette();
+  buildRainTile();
 
   // =========================================================================
-  // 5. DEFINISI 7 POSE AWAL & 6 EKSPRESI WAJAH
+  // 5. DEFINISI 7 POSE AWAL & ZERO-GC POSE BUFFER
   // =========================================================================
-  // Sudut dalam radian (0 = lurus ke bawah untuk lengan/kaki, 0 = tegak untuk badan)
   const POSES = {
     netral: {
       torso: 0.02, head: 0.0,
@@ -547,35 +674,35 @@
       rUpper: -0.12, rFore: -0.15
     },
     membungkuk_menanam: {
-      torso: 0.68, head: -0.25,
-      lThigh: -0.52, lShin: 0.78,
-      rThigh: -0.22, rShin: 0.45,
+      torso: 0.66, head: -0.22,
+      lThigh: -0.50, lShin: 0.76,
+      rThigh: -0.20, rShin: 0.42,
       lUpper: -0.45, lFore: -0.25,
-      rUpper: -0.58, rFore: -0.32
+      rUpper: -0.56, rFore: -0.32
     },
     menyiram: {
-      torso: 0.16, head: 0.12,
+      torso: 0.18, head: 0.14,
       lThigh: -0.12, lShin: 0.15,
       rThigh: 0.14, rShin: 0.08,
-      lUpper: 0.25, lFore: -0.35,
-      rUpper: -0.78, rFore: -0.42
+      lUpper: 0.24, lFore: -0.35,
+      rUpper: -0.55, rFore: -0.25
     },
     berdiri_sedih: {
-      torso: 0.22, head: 0.32,
+      torso: 0.24, head: 0.34,
       lThigh: -0.04, lShin: 0.06,
       rThigh: 0.04, rShin: 0.06,
       lUpper: 0.08, lFore: -0.05,
       rUpper: 0.05, rFore: -0.05
     },
     menunjuk: {
-      torso: -0.04, head: -0.05,
+      torso: -0.04, head: -0.04,
       lThigh: -0.08, lShin: 0.08,
       rThigh: 0.12, rShin: 0.05,
       lUpper: 0.22, lFore: -0.30,
       rUpper: -1.38, rFore: -0.08
     },
     berteriak: {
-      torso: -0.14, head: -0.22,
+      torso: -0.14, head: -0.20,
       lThigh: -0.16, lShin: 0.18,
       rThigh: 0.18, rShin: 0.12,
       lUpper: -2.35, lFore: -0.35,
@@ -590,26 +717,65 @@
     }
   };
 
-  function getWalkPose(phase) {
+  const POSE_KEYS = ['torso', 'head', 'lThigh', 'lShin', 'rThigh', 'rShin', 'lUpper', 'lFore', 'rUpper', 'rFore'];
+  const activePose = { ...POSES.netral };
+  const walkPoseBuf = { ...POSES.netral };
+
+  function copyPose(dst, src) {
+    for (let i = 0; i < POSE_KEYS.length; i++) {
+      const k = POSE_KEYS[i];
+      dst[k] = src[k];
+    }
+  }
+
+  function blendPosesInto(dst, a, b, t) {
+    for (let i = 0; i < POSE_KEYS.length; i++) {
+      const k = POSE_KEYS[i];
+      dst[k] = a[k] + (b[k] - a[k]) * t;
+    }
+  }
+
+  function fillWalkPose(dst, phase) {
     const s = Math.sin(phase * Math.PI * 2);
     const c = Math.cos(phase * Math.PI * 2);
-    return {
-      torso: 0.08 + Math.abs(c) * 0.03,
-      head: -0.04,
-      lThigh: s * 0.48,
-      lShin: Math.max(0, -s * 0.55) + 0.12,
-      rThigh: -s * 0.48,
-      rShin: Math.max(0, s * 0.55) + 0.12,
-      lUpper: -s * 0.42,
-      lFore: -0.28 - Math.max(0, -s) * 0.2,
-      rUpper: s * 0.42,
-      rFore: -0.28 - Math.max(0, s) * 0.2
-    };
+    dst.torso = 0.08 + Math.abs(c) * 0.03;
+    dst.head = -0.04;
+    dst.lThigh = s * 0.48;
+    dst.lShin = Math.max(0, -s * 0.55) + 0.12;
+    dst.rThigh = -s * 0.48;
+    dst.rShin = Math.max(0, s * 0.55) + 0.12;
+    dst.lUpper = -s * 0.42;
+    dst.lFore = -0.28 - Math.max(0, -s) * 0.2;
+    dst.rUpper = s * 0.42;
+    dst.rFore = -0.28 - Math.max(0, s) * 0.2;
   }
 
   // =========================================================================
-  // 6. STATE ADEGAN & TIMELINE UJI 15 DETIK
+  // 6. OBJECT POOL PARTIKEL AIR & STATE ADEGAN 15 DETIK (6 EKSPRESI + 7 AKSI)
   // =========================================================================
+  const MAX_DROPS = 36;
+  const waterPool = Array.from({ length: MAX_DROPS }, () => ({
+    active: false, x: 0, y: 0, vx: 0, vy: 0
+  }));
+
+  function spawnWaterDrop(x, y) {
+    for (let i = 0; i < MAX_DROPS; i++) {
+      const p = waterPool[i];
+      if (!p.active) {
+        p.active = true;
+        p.x = x + (Math.random() - 0.5) * 4;
+        p.y = y + (Math.random() - 0.5) * 4;
+        p.vx = 48 + Math.random() * 24;
+        p.vy = 95 + Math.random() * 45;
+        return;
+      }
+    }
+  }
+
+  function resetWaterPool() {
+    for (let i = 0; i < MAX_DROPS; i++) waterPool[i].active = false;
+  }
+
   const state = {
     mode: 'idle', // 'idle' | 'play15' | 'record15'
     elapsed: 0,
@@ -618,119 +784,151 @@
     manualCam: 'normal',
     flatShading: true,
     heavyLoad: false,
-    showSafeZone: false,
-    rainDrops: Array.from({ length: 42 }, (_, i) => ({
-      x: (i * 73) % W,
-      y: (i * 137) % H,
-      speed: 780 + (i % 5) * 90
-    })),
-    waterDrops: []
+    showSafeZone: false
+  };
+
+  // Objek scene tunggal yang dipakai ulang tiap frame (zero allocation)
+  const sceneFrame = {
+    label: 'Tahun 1',
+    x: 165,
+    facing: 1,
+    doorOpen: 0,
+    plantGrowth: 0.05,
+    plantWilt: 0,
+    hasWaterCan: false,
+    isWatering: false,
+    expr: 'netral',
+    zoom: 1.0,
+    panX: 0,
+    panY: 0,
+    spoutWorldX: 0,
+    spoutWorldY: 0
   };
 
   function evaluateTimeline15(t) {
-    // Default
-    let label = 'Tahun 1';
-    let x = 165;
-    let facing = 1;
-    let doorOpen = 0;
-    let plantGrowth = 0.05; // 0..1
-    let hasWaterCan = false;
-    let isWatering = false;
-    let expr = 'netral';
-    let cam = { zoom: 1.0, panX: 0, panY: 0 };
-    let pose = { ...POSES.netral };
+    const s = sceneFrame;
+    s.facing = 1;
+    s.hasWaterCan = false;
+    s.isWatering = false;
+    s.plantWilt = 0;
 
-    if (t < 3.5) {
-      // BABAK 1 (0 - 3.5s): Pintu terbuka & Kakek jalan menuju petak tanah
-      label = 'Tahun 1 • Pagi';
-      const pDoor = Tween.easeOutBack(Tween.progress(t, 0.0, 0.9));
-      doorOpen = pDoor;
+    if (t < 2.6) {
+      // BABAK 1 (0.0 - 2.6s): Buka pintu & Jalan (Ekspresi: NETRAL)
+      s.label = 'Tahun 1 • Pagi';
+      s.expr = 'netral';
+      s.doorOpen = Tween.easeOutBack(Tween.progress(t, 0.0, 0.7));
+      s.plantGrowth = 0.04;
 
-      if (t < 0.8) {
-        pose = { ...POSES.buka_pintu };
-        expr = 'senang';
+      if (t < 0.7) {
+        s.x = 165;
+        copyPose(activePose, POSES.buka_pintu);
       } else {
-        const pWalk = Tween.progress(t, 0.8, 3.4);
-        x = Tween.lerp(165, 365, Tween.easeInOutCubic(pWalk));
-        pose = getWalkPose(pWalk * 3.2);
-        expr = 'senang';
+        const pWalk = Tween.progress(t, 0.7, 2.6);
+        s.x = Tween.lerp(165, 345, Tween.easeInOutCubic(pWalk));
+        fillWalkPose(activePose, pWalk * 2.6);
       }
-      const pCam = Tween.easeInOutCubic(Tween.progress(t, 0.5, 3.5));
-      cam.zoom = Tween.lerp(1.0, 1.15, pCam);
-      cam.panX = Tween.lerp(0, -35, pCam);
-      cam.panY = Tween.lerp(0, -60, pCam);
-    } else if (t < 7.5) {
-      // BABAK 2 (3.5 - 7.5s): Membungkuk menanam bibit
-      label = 'Tahun 1 • Menanam';
-      doorOpen = 1;
-      x = 365;
-      const pBend = Tween.easeOutBack(Tween.progress(t, 3.5, 4.2));
-      const pStand = Tween.easeInOutCubic(Tween.progress(t, 6.8, 7.5));
-      const blend = pBend * (1 - pStand);
-      pose = blendPoses(POSES.netral, POSES.membungkuk_menanam, blend);
-      expr = t < 6.5 ? 'netral' : 'senang';
-      plantGrowth = Tween.lerp(0.05, 0.28, Tween.easeInOutCubic(Tween.progress(t, 4.5, 7.0)));
+      const pCam = Tween.easeInOutCubic(Tween.progress(t, 0.3, 2.6));
+      s.zoom = Tween.lerp(1.0, 1.12, pCam);
+      s.panX = Tween.lerp(0, -25, pCam);
+      s.panY = Tween.lerp(0, -35, pCam);
 
-      cam.zoom = 1.15;
-      cam.panX = -35;
-      cam.panY = -60;
-    } else if (t < 11.5) {
-      // BABAK 3 (7.5 - 11.5s): Menyiram bibit & bibit tumbuh
-      label = 'Tahun 2 • Menyiram';
-      doorOpen = 1;
-      x = 365;
-      hasWaterCan = true;
-      const pPour = Tween.easeOutBack(Tween.progress(t, 7.5, 8.1));
-      pose = blendPoses(POSES.netral, POSES.menyiram, pPour);
-      isWatering = t >= 8.0 && t <= 11.0;
-      expr = 'senang';
+    } else if (t < 4.5) {
+      // BABAK 2 (2.6 - 4.5s): Kaget & Takut melihat hama, lalu Marah mengusir
+      s.doorOpen = 1;
+      s.x = 345;
+      s.plantGrowth = 0.04;
+      s.zoom = 1.15;
+      s.panX = -30;
+      s.panY = -45;
 
-      const pGrow = Tween.easeInOutCubic(Tween.progress(t, 8.2, 11.3));
-      plantGrowth = Tween.lerp(0.28, 0.78, pGrow);
+      if (t < 3.3) {
+        s.label = 'Tahun 1 • Kaget!';
+        s.expr = 'kaget';
+        blendPosesInto(activePose, POSES.netral, POSES.berdiri_sedih, Tween.easeOutBack(Tween.progress(t, 2.6, 2.9)));
+      } else if (t < 3.9) {
+        s.label = 'Tahun 1 • Takut Hama';
+        s.expr = 'takut';
+        copyPose(activePose, POSES.berdiri_sedih);
+      } else {
+        s.label = 'Tahun 1 • Usir Hama!';
+        s.expr = 'marah';
+        blendPosesInto(activePose, POSES.berdiri_sedih, POSES.menunjuk, Tween.easeOutBack(Tween.progress(t, 3.9, 4.2)));
+      }
 
-      const pCam = Tween.easeInOutCubic(Tween.progress(t, 7.5, 11.0));
-      cam.zoom = Tween.lerp(1.15, 1.32, pCam);
-      cam.panX = Tween.lerp(-35, -75, pCam);
-      cam.panY = Tween.lerp(-60, -145, pCam);
+    } else if (t < 7.3) {
+      // BABAK 3 (4.5 - 7.3s): Membungkuk menanam biji ke penampang tanah
+      s.label = 'Tahun 1 • Menanam';
+      s.doorOpen = 1;
+      s.x = 355;
+      s.expr = 'netral';
+      const pDown = Tween.easeOutBack(Tween.progress(t, 4.5, 5.1));
+      const pUp = Tween.easeInOutCubic(Tween.progress(t, 6.7, 7.3));
+      blendPosesInto(activePose, POSES.netral, POSES.membungkuk_menanam, pDown * (1 - pUp));
+      s.plantGrowth = Tween.lerp(0.04, 0.24, Tween.easeInOutCubic(Tween.progress(t, 5.1, 6.9)));
+      s.zoom = 1.15;
+      s.panX = -35;
+      s.panY = -55;
+
+    } else if (t < 9.1) {
+      // BABAK 4 (7.3 - 9.1s): Berdiri sedih karena tunas sempat layu (Ekspresi: SEDIH)
+      s.label = 'Tahun 1 • Kemarau';
+      s.doorOpen = 1;
+      s.x = 355;
+      s.expr = 'sedih';
+      s.plantGrowth = 0.24;
+      s.plantWilt = Tween.easeInOutCubic(Tween.progress(t, 7.3, 8.1));
+      blendPosesInto(activePose, POSES.netral, POSES.berdiri_sedih, Tween.easeOutBack(Tween.progress(t, 7.3, 7.8)));
+      s.zoom = 1.18;
+      s.panX = -45;
+      s.panY = -70;
+
+    } else if (t < 12.3) {
+      // BABAK 5 (9.1 - 12.3s): Menyiram bibit, akar & daun tumbuh pesat (Ekspresi: SENANG)
+      s.label = 'Tahun 2 • Menyiram';
+      s.doorOpen = 1;
+      s.x = 355;
+      s.hasWaterCan = true;
+      s.expr = 'senang';
+      s.plantWilt = Math.max(0, 1 - Tween.progress(t, 9.3, 10.1));
+      blendPosesInto(activePose, POSES.berdiri_sedih, POSES.menyiram, Tween.easeOutBack(Tween.progress(t, 9.1, 9.6)));
+      s.isWatering = t >= 9.5 && t <= 12.0;
+
+      const pGrow = Tween.easeInOutCubic(Tween.progress(t, 9.6, 12.2));
+      s.plantGrowth = Tween.lerp(0.24, 0.78, pGrow);
+
+      const pCam = Tween.easeInOutCubic(Tween.progress(t, 9.1, 12.0));
+      s.zoom = Tween.lerp(1.18, 1.30, pCam);
+      s.panX = Tween.lerp(-45, -75, pCam);
+      s.panY = Tween.lerp(-70, -135, pCam);
+
     } else {
-      // BABAK 4 (11.5 - 15.0s): Tanaman mekar, kakek menunjuk & senang
-      label = 'Tahun 3 • Tumbuh Subur';
-      doorOpen = 1;
-      x = 365;
-      plantGrowth = Tween.lerp(0.78, 1.0, Tween.easeOutBack(Tween.progress(t, 11.5, 12.6)));
+      // BABAK 6 (12.3 - 15.0s): Tanaman subur & akar dalam, menunjuk lalu bersorak (KAGET -> SENANG)
+      s.label = 'Tahun 3 • Tumbuh Subur';
+      s.doorOpen = 1;
+      s.x = 355;
+      s.plantGrowth = Tween.lerp(0.78, 1.0, Tween.easeOutBack(Tween.progress(t, 12.3, 13.3)));
 
-      if (t < 13.4) {
-        const pPoint = Tween.easeOutBack(Tween.progress(t, 11.5, 12.1));
-        pose = blendPoses(POSES.netral, POSES.menunjuk, pPoint);
-        expr = 'kaget';
+      if (t < 13.6) {
+        s.expr = 'kaget';
+        blendPosesInto(activePose, POSES.netral, POSES.menunjuk, Tween.easeOutBack(Tween.progress(t, 12.3, 12.8)));
       } else {
-        const pCheer = Tween.easeOutBack(Tween.progress(t, 13.4, 14.0));
-        pose = blendPoses(POSES.menunjuk, POSES.berteriak, pCheer);
-        expr = 'senang';
+        s.expr = 'senang';
+        blendPosesInto(activePose, POSES.menunjuk, POSES.berteriak, Tween.easeOutBack(Tween.progress(t, 13.6, 14.1)));
       }
 
-      const pCam = Tween.easeInOutCubic(Tween.progress(t, 11.5, 14.8));
-      cam.zoom = Tween.lerp(1.32, 1.08, pCam);
-      cam.panX = Tween.lerp(-75, -20, pCam);
-      cam.panY = Tween.lerp(-145, -30, pCam);
+      const pCam = Tween.easeInOutCubic(Tween.progress(t, 12.3, 14.8));
+      s.zoom = Tween.lerp(1.30, 1.06, pCam);
+      s.panX = Tween.lerp(-75, -15, pCam);
+      s.panY = Tween.lerp(-135, -20, pCam);
     }
-
-    return { label, x, facing, doorOpen, plantGrowth, hasWaterCan, isWatering, expr, cam, pose };
-  }
-
-  function blendPoses(a, b, t) {
-    const out = {};
-    for (const k of Object.keys(a)) {
-      out[k] = Tween.lerp(a[k], b[k], t);
-    }
-    return out;
   }
 
   // =========================================================================
-  // 7. RENDERER CANVAS 2D (PATH2D, GARIS 4PX SERAGAM, & SHADOW TOGGLE)
+  // 7. RENDERER CANVAS 2D (PATH2D, GARIS 4PX SERAGAM, & SOKET KALENG)
   // =========================================================================
   const canvas = document.getElementById('stage');
   const ctx = canvas.getContext('2d', { alpha: false });
+  let currentZoom = 1.0;
 
   function fillAndStrokePart(ctx, fillPath, shadePath, fillColor, shadeColor) {
     ctx.fillStyle = fillColor;
@@ -746,76 +944,102 @@
   }
 
   function drawSwingingDoor(ctx, openRatio) {
-    // Kusen pintu di x = 118..210, y = 675..920
     const doorW = Math.max(14, 92 * (1 - openRatio * 0.84));
     ctx.save();
-    ctx.translate(118, 675);
+    ctx.translate(118, 610);
     ctx.fillStyle = '#A66E38';
-    drawRoundRect(ctx, 0, 0, doorW, 245, 4);
+    drawRoundRect(ctx, 0, 0, doorW, 240, 4);
     ctx.fill();
     if (state.flatShading) {
       ctx.fillStyle = 'rgba(0,0,0,0.12)';
-      drawRoundRect(ctx, 0, 0, doorW * 0.28, 245, 3);
+      drawRoundRect(ctx, 0, 0, doorW * 0.28, 240, 3);
       ctx.fill();
     }
     ctx.strokeStyle = STYLE.stroke;
     ctx.stroke();
 
-    // Gagang pintu
     ctx.fillStyle = STYLE.yellow;
     ctx.beginPath();
-    ctx.arc(doorW - 10, 128, 5, 0, Math.PI * 2);
+    ctx.arc(doorW - 10, 126, 5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
   }
 
-  function drawPlantCrossSection(ctx, px, groundY, growth) {
+  function drawPlantCrossSection(ctx, px, groundY, growth, wilt) {
     ctx.save();
     ctx.translate(px, groundY);
 
-    // 1. Akar di dalam potongan tanah (cross-section)
-    const rootDepth = 18 + growth * 76;
-    ctx.strokeStyle = '#D9B382';
+    // 1. Akar & tunas di penampang bawah tanah (memanjang hingga lapisan dalam)
+    const rootDepth = 26 + growth * 235; // Menembus hingga y ~ 1110px
+    ctx.strokeStyle = '#E0BA84';
+    ctx.lineWidth = (3.5 + growth * 2.5) / currentZoom;
+
+    // Akar tunggang utama
     ctx.beginPath();
-    ctx.moveTo(0, 12);
-    ctx.quadraticCurveTo(-8, 12 + rootDepth * 0.5, -18 * growth - 4, 12 + rootDepth);
-    ctx.moveTo(0, 18);
-    ctx.quadraticCurveTo(10, 18 + rootDepth * 0.55, 20 * growth + 4, 14 + rootDepth * 0.92);
+    ctx.moveTo(0, 22);
+    ctx.quadraticCurveTo(-10, 22 + rootDepth * 0.45, 4, 22 + rootDepth);
     ctx.stroke();
 
-    // Biji / umbi di tanah
+    // Cabang akar kiri & kanan
+    if (growth > 0.12) {
+      ctx.beginPath();
+      ctx.moveTo(-2, 22 + rootDepth * 0.28);
+      ctx.quadraticCurveTo(-24 * growth - 8, 22 + rootDepth * 0.48, -38 * growth - 10, 22 + rootDepth * 0.65);
+
+      ctx.moveTo(2, 22 + rootDepth * 0.36);
+      ctx.quadraticCurveTo(28 * growth + 8, 22 + rootDepth * 0.56, 44 * growth + 10, 22 + rootDepth * 0.74);
+
+      if (growth > 0.45) {
+        ctx.moveTo(0, 22 + rootDepth * 0.62);
+        ctx.quadraticCurveTo(-22 * growth, 22 + rootDepth * 0.78, -32 * growth, 22 + rootDepth * 0.92);
+        ctx.moveTo(2, 22 + rootDepth * 0.68);
+        ctx.quadraticCurveTo(22 * growth, 22 + rootDepth * 0.84, 30 * growth, 22 + rootDepth * 0.95);
+      }
+      ctx.stroke();
+    }
+
+    ctx.lineWidth = STYLE.lineWidth / currentZoom;
+
+    // Biji / umbi berkecambah di lubang tanam (y = groundY + 22)
     ctx.fillStyle = '#E6C27A';
     ctx.beginPath();
-    ctx.ellipse(0, 16, 11, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 22, 13, 8, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = STYLE.stroke;
     ctx.stroke();
 
-    // 2. Batang & daun di atas tanah
-    const stemH = 14 + growth * 125;
-    ctx.strokeStyle = STYLE.stroke;
-    ctx.fillStyle = STYLE.leaf;
+    // 2. Tunas & batang di atas tanah
+    const stemH = 14 + growth * 135;
+    const droopX = wilt * 22;
+    const droopY = wilt * 14;
 
-    // Batang utama
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(growth * 8, -stemH * 0.5, 0, -stemH);
+    ctx.strokeStyle = STYLE.stroke;
     ctx.lineWidth = (4 + growth * 3) / currentZoom;
+    ctx.beginPath();
+    ctx.moveTo(0, 16);
+    ctx.quadraticCurveTo(growth * 8 + droopX * 0.4, -stemH * 0.45, droopX, -stemH + droopY);
     ctx.stroke();
     ctx.lineWidth = STYLE.lineWidth / currentZoom;
 
     // Sepasang daun bawah
-    if (growth > 0.15) {
-      const leafScale = Tween.clamp((growth - 0.15) / 0.85, 0.2, 1.15);
-      drawLeaf(ctx, 0, -stemH * 0.48, -0.65, leafScale);
-      drawLeaf(ctx, 0, -stemH * 0.56, 0.65, leafScale);
+    if (growth > 0.14) {
+      const leafScale = Tween.clamp((growth - 0.14) / 0.86, 0.25, 1.15);
+      drawLeaf(ctx, droopX * 0.35, -stemH * 0.46 + droopY * 0.3, -0.65 - wilt * 0.45, leafScale);
+      drawLeaf(ctx, droopX * 0.35, -stemH * 0.54 + droopY * 0.3, 0.65 + wilt * 0.55, leafScale);
     }
-    // Daun puncak
+    // Daun puncak & bunga kecil saat subur
     if (growth > 0.45) {
-      const topScale = Tween.clamp((growth - 0.45) / 0.55, 0.25, 1.2);
-      drawLeaf(ctx, 0, -stemH, -0.35, topScale * 0.95);
-      drawLeaf(ctx, 0, -stemH, 0.45, topScale * 0.9);
+      const topScale = Tween.clamp((growth - 0.45) / 0.55, 0.3, 1.25);
+      drawLeaf(ctx, droopX, -stemH + droopY, -0.35, topScale * 0.95);
+      drawLeaf(ctx, droopX, -stemH + droopY, 0.45, topScale * 0.9);
+    }
+    if (growth > 0.88) {
+      ctx.fillStyle = STYLE.yellow;
+      ctx.beginPath();
+      ctx.arc(droopX, -stemH - 8, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     }
 
     ctx.restore();
@@ -847,14 +1071,12 @@
   }
 
   function drawCharacter(ctx, x, groundY, facing, pose, expr, hasWaterCan, timeSec) {
-    // Hitung tinggi pinggul dinamis agar kaki selalu menapak tanah (tidak melayang)
     const lFootY = RIG.thighLen * Math.cos(pose.lThigh) + RIG.shinLen * Math.cos(pose.lThigh + pose.lShin);
     const rFootY = RIG.thighLen * Math.cos(pose.rThigh) + RIG.shinLen * Math.cos(pose.rThigh + pose.rShin);
     const maxLegDrop = Math.max(lFootY, rFootY);
     const hipY = groundY - maxLegDrop - 8;
 
-    // Napas halus (1.8 detik siklus) & kedipan otomatis (tiap 3.2 detik)
-    const breathY = Math.sin(timeSec * 3.4) * 2.2;
+    const breathY = Math.sin(timeSec * 3.4) * 2.0;
     const blinkCycle = timeSec % 3.2;
     const isBlinking = blinkCycle > 3.05;
 
@@ -862,16 +1084,16 @@
     ctx.translate(x, hipY);
     ctx.scale(facing, 1);
 
-    // 1. Kaki Belakang (Kiri)
+    // 1. Kaki Belakang
     drawLeg(ctx, -10, 0, pose.lThigh, pose.lShin);
 
-    // 2. Lengan Belakang (Kiri)
+    // 2. Lengan Belakang
     ctx.save();
     ctx.rotate(pose.torso);
     drawArm(ctx, -14, -RIG.torsoH + 16 + breathY, pose.lUpper, pose.lFore, false);
     ctx.restore();
 
-    // 3. Kaki Depan (Kanan)
+    // 3. Kaki Depan
     drawLeg(ctx, 10, 0, pose.rThigh, pose.rShin);
 
     // 4. Badan (Torso + Sarung)
@@ -881,7 +1103,6 @@
 
     fillAndStrokePart(ctx, PART_PATHS.torso, PART_PATHS.torsoShade, STYLE.shirt, 'rgba(0,0,0,0.12)');
 
-    // Sarung bagian bawah torso
     ctx.save();
     ctx.clip(PART_PATHS.torso);
     ctx.fillStyle = STYLE.sarung;
@@ -903,7 +1124,7 @@
     drawHeadAndFace(ctx, expr, isBlinking);
     ctx.restore();
 
-    // 6. Lengan Depan (Kanan) + Kaleng Siram Opsional
+    // 6. Lengan Depan + Kaleng Siram dengan Socket Ujung Corong
     drawArm(ctx, 14, -RIG.torsoH + 18, pose.rUpper, pose.rFore, hasWaterCan);
 
     ctx.restore();
@@ -921,7 +1142,7 @@
     fillAndStrokePart(ctx, PART_PATHS.shin, PART_PATHS.shinShade, STYLE.skin, 'rgba(0,0,0,0.12)');
 
     ctx.translate(0, RIG.shinLen);
-    ctx.rotate(-(thighAng + shinAng)); // Sepatu selalu datar sejajar tanah
+    ctx.rotate(-(thighAng + shinAng));
     fillAndStrokePart(ctx, PART_PATHS.shoe, PART_PATHS.shoeShade, STYLE.shoe, 'rgba(0,0,0,0.12)');
     ctx.restore();
   }
@@ -936,20 +1157,46 @@
     ctx.rotate(foreAng);
     fillAndStrokePart(ctx, PART_PATHS.foreArm, PART_PATHS.foreArmShade, STYLE.skin, 'rgba(0,0,0,0.12)');
 
+    // Pergelangan ke telapak tangan (menyatu alami)
     ctx.translate(0, RIG.foreArmLen);
     fillAndStrokePart(ctx, PART_PATHS.hand, PART_PATHS.handShade, STYLE.skin, 'rgba(0,0,0,0.12)');
 
     if (withWaterCan) {
       ctx.save();
-      ctx.translate(18, 6);
-      ctx.rotate(0.45);
-      fillAndStrokePart(ctx, PART_PATHS.canBody, PART_PATHS.canShade, STYLE.blue, 'rgba(0,0,0,0.12)');
-      // Corong kaleng siram
+      // Posisi & kemiringan kaleng menunduk ke arah tanaman
+      ctx.translate(16, 12);
+      ctx.rotate(1.12);
+
+      // Pegangan atas kaleng
       ctx.strokeStyle = STYLE.stroke;
       ctx.beginPath();
-      ctx.moveTo(18, 4);
-      ctx.lineTo(38, -12);
+      ctx.arc(-2, -14, 12, Math.PI, 0);
       ctx.stroke();
+
+      // Badan kaleng
+      fillAndStrokePart(ctx, PART_PATHS.canBody, PART_PATHS.canShade, STYLE.blue, 'rgba(0,0,0,0.12)');
+
+      // Corong panjang miring ke bawah menuju ujung (46, 14)
+      ctx.beginPath();
+      ctx.moveTo(20, 4);
+      ctx.lineTo(46, 14);
+      ctx.stroke();
+
+      // Kepala penyiram (rose) di ujung corong
+      ctx.fillStyle = STYLE.yellow;
+      ctx.beginPath();
+      ctx.ellipse(47, 14.5, 4, 7, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Ambil koordinat layar aktual ujung corong (48, 15) lewat matriks transformasi
+      const m = ctx.getTransform();
+      const sx = m.a * 48 + m.c * 15 + m.e;
+      const sy = m.b * 48 + m.d * 15 + m.f;
+      // Konversi balik ke koordinat dunia (sebelum transformasi kamera)
+      sceneFrame.spoutWorldX = (sx - (W / 2 + sceneFrame.panX)) / currentZoom + W / 2;
+      sceneFrame.spoutWorldY = (sy - (H / 2 + sceneFrame.panY)) / currentZoom + H / 2;
+
       ctx.restore();
     }
 
@@ -967,39 +1214,38 @@
     ctx.fill();
     ctx.stroke();
 
-    // Kumis putih khas kakek
-    ctx.fillStyle = STYLE.hair;
-    ctx.beginPath();
-    ctx.ellipse(16, -24, 15, 6, 0.08, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
     // Hidung bulat kecil
     ctx.fillStyle = STYLE.skin;
     ctx.beginPath();
-    ctx.arc(24, -36, 6, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.arc(25, -39, 5.5, -Math.PI * 0.5, Math.PI * 0.5);
     ctx.fill();
     ctx.stroke();
 
-    // Mata & Alis (6 ekspresi sesuai Lembar Gaya)
-    const eyeX = 14;
-    const eyeY = -46;
+    // Kumis putih tipis di atas bibir (tidak menutupi mulut agar 6 ekspresi jelas)
+    ctx.fillStyle = STYLE.hair;
+    ctx.beginPath();
+    ctx.ellipse(16, -29, 13, 3.8, 0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
 
-    // Alis tebal
+    const eyeX = 14;
+    const eyeY = -49;
+
+    // Alis tebal ekspresif
     ctx.strokeStyle = STYLE.stroke;
     ctx.beginPath();
     if (expr === 'senang') {
-      ctx.moveTo(eyeX - 9, eyeY - 14);
-      ctx.quadraticCurveTo(eyeX, eyeY - 19, eyeX + 9, eyeY - 14);
+      ctx.moveTo(eyeX - 9, eyeY - 13);
+      ctx.quadraticCurveTo(eyeX, eyeY - 19, eyeX + 9, eyeY - 13);
     } else if (expr === 'kaget') {
       ctx.moveTo(eyeX - 9, eyeY - 18);
-      ctx.quadraticCurveTo(eyeX, eyeY - 23, eyeX + 9, eyeY - 18);
+      ctx.quadraticCurveTo(eyeX, eyeY - 24, eyeX + 9, eyeY - 18);
     } else if (expr === 'takut') {
       ctx.moveTo(eyeX - 9, eyeY - 17);
-      ctx.lineTo(eyeX + 9, eyeY - 11);
+      ctx.lineTo(eyeX + 9, eyeY - 10);
     } else if (expr === 'marah') {
-      ctx.moveTo(eyeX - 9, eyeY - 10);
-      ctx.lineTo(eyeX + 9, eyeY - 16);
+      ctx.moveTo(eyeX - 9, eyeY - 9);
+      ctx.lineTo(eyeX + 9, eyeY - 17);
     } else if (expr === 'sedih') {
       ctx.moveTo(eyeX - 9, eyeY - 11);
       ctx.lineTo(eyeX + 9, eyeY - 17);
@@ -1021,116 +1267,119 @@
       ctx.stroke();
     } else {
       ctx.fillStyle = STYLE.stroke;
-      const rEye = expr === 'kaget' ? 5.5 : 4;
+      const rEye = expr === 'kaget' ? 5.8 : (expr === 'takut' ? 3.2 : 4.2);
       ctx.beginPath();
       ctx.arc(eyeX, eyeY, rEye, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Mulut
+    // Mulut jelas di bawah kumis (y = -15)
     ctx.beginPath();
     if (expr === 'senang') {
       ctx.fillStyle = STYLE.red;
-      ctx.arc(15, -16, 7, 0, Math.PI);
+      ctx.arc(15, -19, 8, 0, Math.PI);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
     } else if (expr === 'kaget') {
       ctx.fillStyle = STYLE.stroke;
-      ctx.ellipse(16, -15, 5, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(16, -15, 5.5, 7.5, 0, 0, Math.PI * 2);
       ctx.fill();
-    } else if (expr === 'marah' || expr === 'sedih') {
-      ctx.arc(15, -11, 7, Math.PI * 1.15, Math.PI * 1.85);
+    } else if (expr === 'marah') {
+      ctx.fillStyle = STYLE.red;
+      drawRoundRect(ctx, 8, -19, 15, 7, 3);
+      ctx.fill();
+      ctx.stroke();
+    } else if (expr === 'sedih') {
+      ctx.arc(15, -10, 7.5, Math.PI * 1.15, Math.PI * 1.85);
       ctx.stroke();
     } else if (expr === 'takut') {
-      ctx.moveTo(10, -14);
-      ctx.quadraticCurveTo(15, -17, 20, -14);
+      ctx.moveTo(9, -15);
+      ctx.quadraticCurveTo(13, -19, 16, -15);
+      ctx.quadraticCurveTo(19, -11, 22, -15);
       ctx.stroke();
     } else {
-      ctx.moveTo(11, -15);
-      ctx.lineTo(20, -15);
+      ctx.moveTo(10, -16);
+      ctx.lineTo(21, -16);
       ctx.stroke();
     }
   }
 
-  let currentZoom = 1.0;
-
   function renderFrame(dt, nowSec) {
-    let scene;
+    const s = sceneFrame;
     if (state.mode === 'play15' || state.mode === 'record15') {
-      scene = evaluateTimeline15(state.elapsed);
+      evaluateTimeline15(state.elapsed);
     } else {
-      const camMap = {
-        normal: { zoom: 1.0, panX: 0, panY: 0 },
-        zoom_in: { zoom: 1.35, panX: -55, panY: -120 },
-        focus_plant: { zoom: 1.45, panX: -125, panY: -210 }
-      };
-      const pose = state.manualAction === 'jalan'
-        ? getWalkPose((nowSec * 1.1) % 1)
-        : (POSES[state.manualAction] || POSES.netral);
-      scene = {
-        label: 'Mode Uji Manual',
-        x: 340,
-        facing: 1,
-        doorOpen: state.manualAction === 'buka_pintu' ? 1 : 0.25,
-        plantGrowth: 0.72,
-        hasWaterCan: state.manualAction === 'menyiram',
-        isWatering: state.manualAction === 'menyiram',
-        expr: state.manualExpr,
-        cam: camMap[state.manualCam] || camMap.normal,
-        pose
-      };
+      s.label = 'Mode Uji Manual';
+      s.x = 340;
+      s.facing = 1;
+      s.doorOpen = state.manualAction === 'buka_pintu' ? 1 : 0.25;
+      s.plantGrowth = 0.78;
+      s.plantWilt = state.manualAction === 'berdiri_sedih' ? 0.85 : 0;
+      s.hasWaterCan = state.manualAction === 'menyiram';
+      s.isWatering = state.manualAction === 'menyiram';
+      s.expr = state.manualExpr;
+
+      if (state.manualCam === 'zoom_in') {
+        s.zoom = 1.32; s.panX = -50; s.panY = -105;
+      } else if (state.manualCam === 'focus_plant') {
+        s.zoom = 1.38; s.panX = -115; s.panY = -215;
+      } else {
+        s.zoom = 1.0; s.panX = 0; s.panY = 0;
+      }
+
+      if (state.manualAction === 'jalan') {
+        fillWalkPose(activePose, (nowSec * 1.1) % 1);
+      } else {
+        copyPose(activePose, POSES[state.manualAction] || POSES.netral);
+      }
     }
 
-    currentZoom = scene.cam.zoom;
+    currentZoom = s.zoom;
 
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    // Transformasi kamera mulus
-    ctx.translate(W / 2 + scene.cam.panX, H / 2 + scene.cam.panY);
+    // Transformasi kamera
+    ctx.translate(W / 2 + s.panX, H / 2 + s.panY);
     ctx.scale(currentZoom, currentZoom);
     ctx.translate(-W / 2, -H / 2);
 
-    // 1. Latar statis dari offscreen canvas (1x blit cepat)
-    ctx.drawImage(bgCanvas, 0, 0);
+    // 1. Latar statis dari offscreen canvas (cerah atau mendung tanpa matahari)
+    ctx.drawImage(state.heavyLoad ? bgRainCanvas : bgDayCanvas, 0, 0);
 
-    // 2. Lapisan keramaian siluet (jika Beban Berat aktif)
+    // 2. Lapisan keramaian siluet (saat Beban Berat aktif)
     if (state.heavyLoad) {
       const swayX = Math.sin(nowSec * 4.5) * 6;
       const swayY = Math.abs(Math.cos(nowSec * 4.5)) * 3;
-      ctx.drawImage(crowdCanvas, swayX, GROUND_Y - 216 + swayY);
+      ctx.drawImage(crowdCanvas, swayX, GROUND_Y - 206 + swayY);
     }
 
-    // Atur ketebalan garis 4 px tetap konsisten saat kamera zoom
     ctx.lineWidth = STYLE.lineWidth / currentZoom;
 
     // 3. Pintu berayun
-    drawSwingingDoor(ctx, scene.doorOpen);
+    drawSwingingDoor(ctx, s.doorOpen);
 
-    // 4. Tanaman tumbuh + akar cross-section
-    drawPlantCrossSection(ctx, 455, GROUND_Y, scene.plantGrowth);
+    // 4. Tanaman tumbuh + akar penampang bawah tanah
+    drawPlantCrossSection(ctx, 455, GROUND_Y, s.plantGrowth, s.plantWilt);
 
-    // 5. Karakter Kakek bersendi
-    drawCharacter(ctx, scene.x, GROUND_Y, scene.facing, scene.pose, scene.expr, scene.hasWaterCan, nowSec);
+    // 5. Karakter Kakek bersendi (sekaligus memperbarui spoutWorldX & spoutWorldY)
+    drawCharacter(ctx, s.x, GROUND_Y, s.facing, activePose, s.expr, s.hasWaterCan, nowSec);
 
-    // 6. Partikel air siraman
-    if (scene.isWatering && Math.random() < 0.65) {
-      state.waterDrops.push({
-        x: scene.x + 56 + (Math.random() - 0.5) * 10,
-        y: GROUND_Y - 145,
-        vx: 45 + Math.random() * 25,
-        vy: 140 + Math.random() * 60
-      });
+    // 6. Partikel air muncul tepat dari ujung corong kaleng siram
+    if (s.isWatering && s.spoutWorldX > 0) {
+      spawnWaterDrop(s.spoutWorldX, s.spoutWorldY);
     }
     ctx.fillStyle = STYLE.blue;
-    for (let i = state.waterDrops.length - 1; i >= 0; i--) {
-      const p = state.waterDrops[i];
+    for (let i = 0; i < MAX_DROPS; i++) {
+      const p = waterPool[i];
+      if (!p.active) continue;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.vy += 420 * dt;
-      if (p.y >= GROUND_Y) {
-        state.waterDrops.splice(i, 1);
+      if (p.y >= GROUND_Y + 6) {
+        p.active = false;
         continue;
       }
       ctx.beginPath();
@@ -1140,28 +1389,24 @@
 
     ctx.restore();
 
-    // 7. Efek cuaca hujan (Lapisan layar penuh tanpa zoom)
+    // 7. Efek cuaca hujan berulang (Tiled Scroll cepat tanpa beban stroke)
     if (state.heavyLoad) {
       ctx.fillStyle = STYLE.rainTint;
       ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = 'rgba(225, 240, 255, 0.72)';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      for (const r of state.rainDrops) {
-        r.y += r.speed * dt;
-        r.x -= r.speed * 0.18 * dt;
-        if (r.y > H) { r.y = -20; r.x = (r.x + 190) % W; }
-        if (r.x < 0) r.x += W;
-        ctx.moveTo(r.x, r.y);
-        ctx.lineTo(r.x - 5, r.y + 22);
+
+      const ox = -((nowSec * 145) % 360);
+      const oy = (nowSec * 820) % 640;
+      for (let tx = ox; tx < W; tx += 360) {
+        for (let ty = oy - 640; ty < H; ty += 640) {
+          ctx.drawImage(rainTileCanvas, tx, ty);
+        }
       }
-      ctx.stroke();
     }
 
-    // 8. Kapsul Label Waktu ("Tahun 1") di bawah Safe Zone atas (y = 128)
-    drawTimeCapsule(ctx, scene.label);
+    // 8. Kapsul label waktu ("Tahun 1")
+    drawTimeCapsule(ctx, s.label);
 
-    // 9. Overlay Area Aman (Safe Zone 8% atas, 18% bawah, 14% kanan)
+    // 9. Overlay Area Aman (Safe Zone)
     if (state.showSafeZone) {
       ctx.save();
       ctx.fillStyle = 'rgba(214, 69, 69, 0.24)';
@@ -1179,7 +1424,7 @@
     const boxW = textW + 48;
     const boxH = 54;
     const bx = 42;
-    const by = 126; // Di bawah 8% safe zone atas (102px)
+    const by = 126;
 
     ctx.fillStyle = STYLE.cardBg;
     ctx.strokeStyle = STYLE.stroke;
@@ -1195,18 +1440,16 @@
   }
 
   // =========================================================================
-  // 8. LOOP RENDER, WAKE LOCK, & PROFILER MEDIARECORDER
+  // 8. LOOP 30 FPS LOCKED, STATISTIK PERSENTIL, & REKAP 3× JALAN
   // =========================================================================
-  let lastTs = performance.now();
-  let hudAccum = 0;
-  let hudFrames = 0;
-
-  // Profiler perekaman
+  let lastRenderTs = performance.now();
   let recorder = null;
   let recordedChunks = [];
   let recordedUrl = null;
   let wakeLockObj = null;
   let prof = null;
+  let batchQueue = 0;
+  let runHistory = [];
 
   async function requestWakeLock() {
     try {
@@ -1244,10 +1487,89 @@
     return '';
   }
 
+  function calcMedian(arr) {
+    if (!arr.length) return 0;
+    const sorted = [...arr].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  function calcPercentile(sortedArr, p) {
+    if (!sortedArr.length) return 0;
+    const idx = Math.min(sortedArr.length - 1, Math.floor(sortedArr.length * p));
+    return sortedArr[idx];
+  }
+
+  function renderFpsChart(secBins) {
+    const chart = document.getElementById('fpsChart');
+    chart.innerHTML = '';
+    for (let i = 0; i < 15; i++) {
+      const fps = secBins[i] || 0;
+      const pct = Math.min(100, Math.round((fps / 30) * 100));
+      const wrap = document.createElement('div');
+      wrap.className = 'fps-bar-wrap';
+
+      const bar = document.createElement('div');
+      bar.className = 'fps-bar' + (fps < 24 ? ' bad' : (fps < 29 ? ' warn' : ''));
+      bar.style.height = pct + '%';
+
+      const lbl = document.createElement('div');
+      lbl.className = 'fps-lbl';
+      lbl.textContent = (i + 1);
+
+      wrap.appendChild(bar);
+      wrap.appendChild(lbl);
+      chart.appendChild(wrap);
+    }
+  }
+
+  function updateReportUI() {
+    if (!runHistory.length) return;
+    const latest = runHistory[runHistory.length - 1];
+    renderFpsChart(latest.secFps);
+
+    const medAvgFps = calcMedian(runHistory.map(r => r.avgFps));
+    const medMinFps = calcMedian(runHistory.map(r => r.minFps));
+    const medDropped = calcMedian(runHistory.map(r => r.droppedOver50));
+    const medP95 = calcMedian(runHistory.map(r => r.p95Ms));
+    const medP99 = calcMedian(runHistory.map(r => r.p99Ms));
+
+    const runsDetail = runHistory.map((r, idx) =>
+      `  Run ${idx + 1}: avg ${r.avgFps.toFixed(1)} fps | min ${r.minFps.toFixed(1)} | >50ms: ${r.droppedOver50} | P95: ${r.p95Ms.toFixed(1)}ms | P99: ${r.p99Ms.toFixed(1)}ms`
+    ).join('\n');
+
+    const secLine = latest.secFps.map((f, i) => `d${i + 1}:${f}`).join(' ');
+
+    const targetOk = latest.heavyOn
+      ? (medAvgFps >= 29.0 && medP99 <= 50.0)
+      : (medAvgFps >= 24.0);
+
+    document.getElementById('reportBox').textContent =
+      `LAPORAN UJI FASE 0 REVISI (${runHistory.length}× JALAN)\n` +
+      `• Skenario     : ${latest.heavyOn ? 'BEBAN BERAT (Keramaian + Hujan)' : 'BEBAN RINGAN (Adegan Standar)'}\n` +
+      `• Bayangan 12% : ${latest.shadingOn ? 'ON (Semua Bagian)' : 'OFF'}\n` +
+      `• MEDIAN FPS Rata-rata : ${medAvgFps.toFixed(1)} fps\n` +
+      `• MEDIAN FPS Minimum   : ${medMinFps.toFixed(1)} fps\n` +
+      `• MEDIAN Jeda > 50 ms  : ${medDropped} frame\n` +
+      `• MEDIAN Persentil 95  : ${medP95.toFixed(1)} ms\n` +
+      `• MEDIAN Persentil 99  : ${medP99.toFixed(1)} ms\n` +
+      `• Status Target        : ${targetOk ? 'LULUS TARGET' : 'PERLU CEK'}\n\n` +
+      `Rincian Tiap Jalan:\n${runsDetail}\n\n` +
+      `Grafik FPS/Detik (Run Terakhir):\n${secLine}`;
+  }
+
+  function setButtonsDisabled(disabled) {
+    document.getElementById('btnPlay15').disabled = disabled;
+    document.getElementById('btnRec15').disabled = disabled;
+    document.getElementById('btnRec3x').disabled = disabled;
+    document.getElementById('chkHeavy').disabled = disabled;
+    document.getElementById('chkShading').disabled = disabled;
+  }
+
   async function start15SecTest(withRecord) {
     if (state.mode === 'record15') return;
     state.elapsed = 0;
-    state.waterDrops = [];
+    resetWaterPool();
 
     if (!withRecord) {
       state.mode = 'play15';
@@ -1271,15 +1593,16 @@
         : new MediaRecorder(stream, { videoBitsPerSecond: 2600000 });
     } catch (e) {
       alert('MediaRecorder gagal dimulai: ' + e.message);
+      batchQueue = 0;
+      setButtonsDisabled(false);
       return;
     }
 
     prof = {
       startTime: performance.now(),
       lastFrameTime: performance.now(),
-      frameCount: 0,
-      minFps: 999,
-      droppedFrames: 0,
+      intervals: [],
+      secCounts: new Array(15).fill(0),
       shadingOn: state.flatShading,
       heavyOn: state.heavyLoad
     };
@@ -1301,59 +1624,74 @@
       dlBtn.onclick = () => {
         const a = document.createElement('a');
         a.href = recordedUrl;
-        a.download = `uji-fase0-${prof.shadingOn ? 'bayangan-ON' : 'bayangan-OFF'}.${ext}`;
+        a.download = `uji-fase0-revisi-${prof.heavyOn ? 'berat' : 'ringan'}.${ext}`;
         a.click();
       };
 
       const totalSec = Math.max(0.1, (performance.now() - prof.startTime) / 1000);
-      const avgFps = prof.frameCount / totalSec;
-      const minFps = prof.minFps === 999 ? avgFps : prof.minFps;
-      const statusText = avgFps >= 24 ? 'LULUS (>= 24 FPS)' : 'DI BAWAH TARGET (< 24 FPS)';
+      const validIntervals = prof.intervals.slice(2); // Abaikan 2 frame inisialisasi awal
+      const sortedMs = [...validIntervals].sort((a, b) => a - b);
+      const maxMs = sortedMs.length ? sortedMs[sortedMs.length - 1] : 33.3;
 
-      document.getElementById('reportBox').textContent =
-        `HASIL UJI FASE 0 (15 DETIK)\n` +
-        `• Bayangan Datar 12% : ${prof.shadingOn ? 'ON (Semua Bagian)' : 'OFF (Tanpa Bayangan)'}\n` +
-        `• Beban Berat        : ${prof.heavyOn ? 'ON (Keramaian + Hujan)' : 'OFF (Adegan Standar)'}\n` +
-        `• FPS Rata-rata      : ${avgFps.toFixed(1)} fps\n` +
-        `• FPS Minimum        : ${minFps.toFixed(1)} fps\n` +
-        `• Frame Terlewat     : ${prof.droppedFrames} frame\n` +
-        `• Format File        : ${actualMime} (${(blob.size / (1024 * 1024)).toFixed(2)} MB)\n` +
-        `• Kesimpulan         : ${statusText}`;
+      const runStat = {
+        avgFps: prof.intervals.length / totalSec,
+        minFps: maxMs > 0 ? (1000 / maxMs) : 30,
+        droppedOver50: validIntervals.filter(ms => ms > 50.0).length,
+        p95Ms: calcPercentile(sortedMs, 0.95),
+        p99Ms: calcPercentile(sortedMs, 0.99),
+        secFps: prof.secCounts.slice(0, 15),
+        shadingOn: prof.shadingOn,
+        heavyOn: prof.heavyOn
+      };
+
+      // Reset riwayat jika ganti skenario
+      if (runHistory.length > 0 &&
+          (runHistory[0].heavyOn !== runStat.heavyOn || runHistory[0].shadingOn !== runStat.shadingOn)) {
+        runHistory = [];
+      }
+      if (runHistory.length >= 3) runHistory.shift();
+      runHistory.push(runStat);
+      updateReportUI();
 
       state.mode = 'idle';
-      document.getElementById('hudMode').textContent = 'SELESAI';
-      document.getElementById('btnRec15').disabled = false;
-      document.getElementById('btnPlay15').disabled = false;
+      if (batchQueue > 1) {
+        batchQueue--;
+        document.getElementById('hudMode').textContent = `JEDA (${3 - batchQueue}/3)`;
+        setTimeout(() => start15SecTest(true), 900);
+      } else {
+        batchQueue = 0;
+        document.getElementById('hudMode').textContent = 'SELESAI';
+        setButtonsDisabled(false);
+      }
     };
 
     await requestWakeLock();
     state.mode = 'record15';
-    document.getElementById('hudMode').textContent = '● REC 15S';
-    document.getElementById('btnRec15').disabled = true;
-    document.getElementById('btnPlay15').disabled = true;
-    recorder.start(250);
+    const runNum = batchQueue > 0 ? ` (${4 - batchQueue}/3)` : '';
+    document.getElementById('hudMode').textContent = `● REC${runNum}`;
+    setButtonsDisabled(true);
+    // Tanpa timeslice (250ms) untuk mencegah stutter alokasi Blob di Android
+    recorder.start();
   }
 
   function mainLoop(now) {
-    const dt = Math.min(0.1, (now - lastTs) / 1000);
-    lastTs = now;
+    requestAnimationFrame(mainLoop);
+
+    const deltaMs = now - lastRenderTs;
+    // Kunci tepat ke 30 fps (33.33ms) agar sinkron 1:1 dengan captureStream(30)
+    if (deltaMs < FRAME_INTERVAL_MS - 1.5) return;
+
+    const dt = Math.min(0.1, deltaMs / 1000);
+    lastRenderTs = now;
 
     if (state.mode === 'play15' || state.mode === 'record15') {
+      const prevElapsed = state.elapsed;
       state.elapsed += dt;
 
       if (state.mode === 'record15' && prof) {
-        const frameDeltaMs = now - prof.lastFrameTime;
-        prof.lastFrameTime = now;
-        prof.frameCount++;
-
-        if (prof.frameCount > 3 && frameDeltaMs > 0) {
-          const instFps = 1000 / frameDeltaMs;
-          if (instFps < prof.minFps) prof.minFps = instFps;
-          const expectedFrames = Math.round(frameDeltaMs / (1000 / TARGET_FPS));
-          if (expectedFrames > 1) {
-            prof.droppedFrames += (expectedFrames - 1);
-          }
-        }
+        prof.intervals.push(deltaMs);
+        const secIdx = Math.min(14, Math.floor(prevElapsed));
+        if (secIdx >= 0) prof.secCounts[secIdx]++;
       }
 
       if (state.elapsed >= 15.0) {
@@ -1372,47 +1710,53 @@
       renderFrame(dt, now / 1000);
     }
 
-    // Update HUD setiap 0.4 detik
-    hudAccum += dt;
-    hudFrames++;
-    if (hudAccum >= 0.4) {
-      const liveFps = Math.round(hudFrames / hudAccum);
-      document.getElementById('hudFps').textContent = `FPS: ${liveFps}`;
-      document.getElementById('hudTime').textContent = `${state.elapsed.toFixed(1)}s / 15.0s`;
-      hudAccum = 0;
-      hudFrames = 0;
-    }
-
-    requestAnimationFrame(mainLoop);
+    document.getElementById('hudTime').textContent = `${state.elapsed.toFixed(1)}s / 15.0s`;
+    document.getElementById('hudFps').textContent = `${Math.min(30, Math.round(1000 / deltaMs))} fps`;
   }
 
   // =========================================================================
   // 9. KONTROL UI INTERAKTIF
   // =========================================================================
-  document.getElementById('btnPlay15').onclick = () => start15SecTest(false);
-  document.getElementById('btnRec15').onclick = () => start15SecTest(true);
-
-  document.getElementById('chkShading').onchange = (e) => {
-    state.flatShading = e.target.checked;
+  document.getElementById('btnPlay15').onclick = () => {
+    batchQueue = 0;
+    start15SecTest(false);
   };
+  document.getElementById('btnRec15').onclick = () => {
+    batchQueue = 0;
+    start15SecTest(true);
+  };
+  document.getElementById('btnRec3x').onclick = () => {
+    runHistory = [];
+    batchQueue = 3;
+    start15SecTest(true);
+  };
+
   document.getElementById('chkHeavy').onchange = (e) => {
     state.heavyLoad = e.target.checked;
   };
+  document.getElementById('chkShading').onchange = (e) => {
+    state.flatShading = e.target.checked;
+  };
   document.getElementById('chkSafeZone').onchange = (e) => {
     state.showSafeZone = e.target.checked;
+  };
+
+  document.getElementById('btnResetRuns').onclick = () => {
+    runHistory = [];
+    renderFpsChart(new Array(15).fill(0));
+    document.getElementById('reportBox').textContent = 'Riwayat pengujian telah dikosongkan.';
   };
 
   document.getElementById('btnCopyReport').onclick = async () => {
     const txt = document.getElementById('reportBox').textContent;
     try {
       await navigator.clipboard.writeText(txt);
-      alert('Hasil uji FPS berhasil disalin!');
+      alert('Laporan median 3× jalan berhasil disalin!');
     } catch (_) {
-      alert('Silakan blok dan salin teks di kotak hasil uji.');
+      alert('Silakan blok dan salin teks di kotak laporan.');
     }
   };
 
-  // Tombol 7 Aksi Awal
   const actionsList = [
     ['jalan', '🚶 Jalan'],
     ['membungkuk_menanam', '🌱 Menanam'],
@@ -1434,7 +1778,6 @@
     actContainer.appendChild(btn);
   });
 
-  // Tombol 6 Ekspresi
   const exprList = [
     ['netral', '😐 Netral'],
     ['senang', '😄 Senang'],
@@ -1461,6 +1804,7 @@
     };
   });
 
+  renderFpsChart(new Array(15).fill(0));
   requestAnimationFrame(mainLoop);
 })();
 </script>
