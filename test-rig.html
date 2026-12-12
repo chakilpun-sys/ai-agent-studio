@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Fase 0 — Uji Rig & FPS Studio (720x1280)</title>
+  <style>
+    :root {
+      --bg: #141211;
+      --card: #1f1b19;
+      --border: #3a312d;
+      --text: #f5efe6;
+      --muted: #b8aba0;
+      --accent: #f2c14e;
+      --ok: #6dbe45;
+      --danger: #d64545;
+      --blue: #3a7bd5;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    header {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    header h1 {
+      margin: 0 0 4px 0;
+      font-size: 16px;
+      color: var(--accent);
+    }
+    header p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .stage-wrap {
+      width: 100%;
+      max-width: 360px;
+      aspect-ratio: 9 / 16;
+      background: #000;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      position: relative;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .hud-live {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(20, 18, 17, 0.78);
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .panel {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    button {
+      border: 1px solid var(--border);
+      background: #2b2522;
+      color: var(--text);
+      padding: 10px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary {
+      background: var(--ok);
+      color: #141211;
+      border-color: #559e32;
+    }
+    button.record {
+      background: var(--danger);
+      color: #fff;
+      border-color: #a82e2e;
+    }
+    button.blue {
+      background: var(--blue);
+      color: #fff;
+      border-color: #295da8;
+    }
+    button.active {
+      background: var(--accent);
+      color: #141211;
+      border-color: #c99b2e;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #26211e;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .toggle-row input {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--accent);
+    }
+    .report-box {
+      background: #141211;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-line;
+    }
+    .badge-ok { color: var(--ok); font-weight: 700; }
+    .badge-warn { color: var(--accent); font-weight: 700; }
+    .badge-bad { color: var(--danger); font-weight: 700; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Fase 0 — Prototipe Cutout Rig (720×1280)</h1>
+    <p>Uji adegan kakek 15 detik, 7 aksi awal, 6 ekspresi, kamera zoom, tanaman tumbuh, pintu berayun, serta pengukuran FPS langsung dari MediaRecorder.</p>
+  </header>
+
+  <div class="stage-wrap">
+    <canvas id="stage" width="720" height="1280"></canvas>
+    <div class="hud-live">
+      <span id="hudTime">0.0s / 15.0s</span>
+      <span id="hudFps">FPS: --</span>
+      <span id="hudMode">PREVIEW</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">1. Pengujian Resmi 15 Detik & Perekaman</div>
+    <div class="btn-row">
+      <button id="btnPlay15" class="primary">▶️ Putar 15 Detik</button>
+      <button id="btnRec15" class="record">⏺️ Rekam 15 Detik + Ukur FPS</button>
+    </div>
+    <button id="btnDownload" class="blue" style="display:none;">⬇️ Unduh Video Hasil Rekaman</button>
+
+    <div class="toggle-row">
+      <span>Bayangan Datar 12% di Semua Bagian</span>
+      <input type="checkbox" id="chkShading" checked />
+    </div>
+    <div class="toggle-row">
+      <span>Beban Berat (Keramaian Siluet + Hujan)</span>
+      <input type="checkbox" id="chkHeavy" />
+    </div>
+    <div class="toggle-row">
+      <span>Tampilkan Garis Area Aman (Safe Zone)</span>
+      <input type="checkbox" id="chkSafeZone" />
+    </div>
+
+    <div class="panel-title">2. Hasil Pengukuran FPS (Salin untuk Putaran 4)</div>
+    <div id="reportBox" class="report-box">Belum ada hasil rekaman. Tekan "⏺️ Rekam 15 Detik + Ukur FPS" dengan Bayangan Datar ON, lalu ulangi dengan Bayangan Datar OFF.</div>
+    <button id="btnCopyReport">📋 Salin Angka Hasil Uji</button>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">3. Uji Manual 7 Aksi Awal (Mode Bebas)</div>
+    <div class="btn-grid-3" id="actionButtons"></div>
+
+    <div class="panel-title">4. Uji Manual 6 Ekspresi & Kamera</div>
+    <div class="btn-grid-3" id="exprButtons"></div>
+    <div class="btn-grid-3">
+      <button data-cam="normal">🎥 Normal</button>
+      <button data-cam="zoom_in">🔍 Zoom In</button>
+      <button data-cam="focus_plant">🌱 Fokus Bibit</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. KONSTANTA LEMBAR GAYA VISUAL (720 x 1280)
+  // =========================================================================
+  const W = 720;
+  const H = 1280;
+  const TARGET_FPS = 30;
+  const GROUND_Y = 920; // Di atas 18% safe zone bawah (1050px)
+
+  const STYLE = {
+    stroke: '#2B1E1A',
+    lineWidth: 4,
+    skin: '#B5754A',
+    hair: '#ECE7E1',
+    shirt: '#F2EFE9',
+    sarung: '#3A7BD5',
+    sarungStripe: '#2B5EA8',
+    shoe: '#5C3A21',
+    sky: '#8EC9F0',
+    soil: '#8B5A3C',
+    soilDeep: '#6E442B',
+    grass: '#6DBE45',
+    red: '#D64545',
+    blue: '#3A7BD5',
+    yellow: '#F2C14E',
+    leaf: '#4CAF50',
+    cardBg: '#FFF3D6',
+    rainTint: 'rgba(127, 147, 168, 0.20)'
+  };
+
+  // =========================================================================
+  // 2. ENGINE TWEENING & MATEMATIKA MURNI (TANPA DEPENDENSI)
+  // =========================================================================
+  const Tween = {
+    clamp(v, min, max) {
+      return v < min ? min : (v > max ? max : v);
+    },
+    lerp(a, b, t) {
+      return a + (b - a) * t;
+    },
+    easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    },
+    easeOutBack(t) {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    },
+    progress(now, start, end) {
+      if (end <= start) return now >= end ? 1 : 0;
+      return this.clamp((now - start) / (end - start), 0, 1);
+    }
+  };
+
+  // Cadangan roundRect untuk WebView Android lama
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(x, y, w, h, radius);
+    } else {
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+  }
+
+  function makeRoundedPartPath(x, y, w, h, r) {
+    const p = new Path2D();
+    const rad = Math.min(r, w / 2, h / 2);
+    p.moveTo(x + rad, y);
+    p.lineTo(x + w - rad, y);
+    p.quadraticCurveTo(x + w, y, x + w, y + rad);
+    p.lineTo(x + w, y + h - rad);
+    p.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    p.lineTo(x + rad, y + h);
+    p.quadraticCurveTo(x, y + h, x, y + h - rad);
+    p.lineTo(x, y + rad);
+    p.quadraticCurveTo(x, y, x + rad, y);
+    p.closePath();
+    return p;
+  }
+
+  // =========================================================================
+  // 3. PROPORSI TOKOH (4 KEPALA) & CACHE PATH2D
+  // =========================================================================
+  const HEAD_H = 74;
+  const RIG = {
+    headW: HEAD_H * 1.1,      // 81.4
+    headH: HEAD_H * 1.0,      // 74.0
+    torsoW: HEAD_H * 0.86,    // 63.6
+    torsoH: HEAD_H * 1.3,     // 96.2
+    thighLen: HEAD_H * 0.85,  // 62.9
+    shinLen: HEAD_H * 0.85,   // 62.9
+    legW: 24,
+    upperArmLen: HEAD_H * 0.65, // 48.1
+    foreArmLen: HEAD_H * 0.65,  // 48.1
+    armW: 20,
+    handR: (HEAD_H * 0.25) * 0.55 // ~10.2
+  };
+
+  // Pre-build Path2D untuk semua segmen tubuh & bayangan datar 12%
+  const PART_PATHS = (() => {
+    const head = makeRoundedPartPath(-RIG.headW / 2, -RIG.headH, RIG.headW, RIG.headH, 26);
+    const headShade = makeRoundedPartPath(-RIG.headW / 2, -RIG.headH, RIG.headW * 0.34, RIG.headH, 20);
+
+    const torso = makeRoundedPartPath(-RIG.torsoW / 2, -RIG.torsoH, RIG.torsoW, RIG.torsoH, 18);
+    const torsoShade = makeRoundedPartPath(-RIG.torsoW / 2, -RIG.torsoH, RIG.torsoW * 0.34, RIG.torsoH, 14);
+
+    const thigh = makeRoundedPartPath(-RIG.legW / 2, -4, RIG.legW, RIG.thighLen + 8, 11);
+    const thighShade = makeRoundedPartPath(-RIG.legW / 2, -4, RIG.legW * 0.38, RIG.thighLen + 8, 8);
+
+    const shin = makeRoundedPartPath(-RIG.legW * 0.46, -4, RIG.legW * 0.92, RIG.shinLen + 8, 10);
+    const shinShade = makeRoundedPartPath(-RIG.legW * 0.46, -4, RIG.legW * 0.35, RIG.shinLen + 8, 7);
+
+    const shoe = makeRoundedPartPath(-12, -8, 36, 18, 9);
+    const shoeShade = makeRoundedPartPath(-12, 1, 36, 9, 5);
+
+    const upperArm = makeRoundedPartPath(-RIG.armW / 2, -4, RIG.armW, RIG.upperArmLen + 8, 10);
+    const upperArmShade = makeRoundedPartPath(-RIG.armW / 2, -4, RIG.armW * 0.38, RIG.upperArmLen + 8, 7);
+
+    const foreArm = makeRoundedPartPath(-RIG.armW * 0.45, -4, RIG.armW * 0.9, RIG.foreArmLen + 8, 9);
+    const foreArmShade = makeRoundedPartPath(-RIG.armW * 0.45, -4, RIG.armW * 0.36, RIG.foreArmLen + 8, 6);
+
+    const hand = new Path2D();
+    hand.arc(0, 0, RIG.handR, 0, Math.PI * 2);
+
+    const handShade = new Path2D();
+    handShade.arc(0, 0, RIG.handR, Math.PI * 0.6, Math.PI * 1.5);
+
+    // Kaleng siram
+    const canBody = makeRoundedPartPath(-20, -14, 40, 30, 6);
+    const canShade = makeRoundedPartPath(-20, 4, 40, 12, 4);
+
+    return {
+      head, headShade,
+      torso, torsoShade,
+      thigh, thighShade,
+      shin, shinShade,
+      shoe, shoeShade,
+      upperArm, upperArmShade,
+      foreArm, foreArmShade,
+      hand, handShade,
+      canBody, canShade
+    };
+  })();
+
+  // =========================================================================
+  // 4. OFFSCREEN CANVAS: LATAR STATIS & KERAMAIAN SILUET
+  // =========================================================================
+  const bgCanvas = document.createElement('canvas');
+  bgCanvas.width = W;
+  bgCanvas.height = H;
+  const bgCtx = bgCanvas.getContext('2d');
+
+  function buildStaticBackground() {
+    const c = bgCtx;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.strokeStyle = STYLE.stroke;
+    c.lineWidth = STYLE.lineWidth;
+
+    // Langit siang
+    c.fillStyle = STYLE.sky;
+    c.fillRect(0, 0, W, GROUND_Y);
+
+    // Matahari pagi
+    c.fillStyle = STYLE.yellow;
+    c.beginPath();
+    c.arc(560, 220, 46, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+
+    // Awan flat vector
+    drawCloud(c, 190, 230, 1.0);
+    drawCloud(c, 450, 310, 0.8);
+
+    // Bukit jauh
+    c.fillStyle = '#79BD57';
+    c.beginPath();
+    c.moveTo(0, GROUND_Y);
+    c.lineTo(0, 740);
+    c.quadraticCurveTo(220, 650, 440, 750);
+    c.quadraticCurveTo(600, 680, W, 730);
+    c.lineTo(W, GROUND_Y);
+    c.closePath();
+    c.fill();
+    c.stroke();
+
+    // Pagar kayu latar belakang
+    c.fillStyle = '#C99663';
+    for (let px = 280; px <= 680; px += 46) {
+      drawRoundRect(c, px, 835, 16, 85, 4);
+      c.fill();
+      c.stroke();
+    }
+    drawRoundRect(c, 270, 858, 420, 12, 4);
+    c.fill();
+    c.stroke();
+
+    // Rumah sederhana di sisi kiri (kusén pintu)
+    c.fillStyle = '#E8D5B7';
+    drawRoundRect(c, 35, 560, 225, 360, 8);
+    c.fill();
+    c.stroke();
+
+    // Atap rumah
+    c.fillStyle = STYLE.red;
+    c.beginPath();
+    c.moveTo(20, 565);
+    c.lineTo(148, 465);
+    c.lineTo(278, 565);
+    c.closePath();
+    c.fill();
+    c.stroke();
+
+    // Lubang pintu gelap (saat pintu berayun terbuka)
+    c.fillStyle = '#3B2C26';
+    drawRoundRect(c, 118, 675, 92, 245, 4);
+    c.fill();
+    c.stroke();
+
+    // Rumput permukaan
+    c.fillStyle = STYLE.grass;
+    c.fillRect(0, GROUND_Y, W, 24);
+    c.beginPath();
+    c.moveTo(0, GROUND_Y);
+    c.lineTo(W, GROUND_Y);
+    c.stroke();
+
+    // Potongan melintang tanah (Cross-Section)
+    c.fillStyle = STYLE.soil;
+    c.fillRect(0, GROUND_Y + 24, W, 115);
+    c.beginPath();
+    c.moveTo(0, GROUND_Y + 24);
+    c.lineTo(W, GROUND_Y + 24);
+    c.stroke();
+
+    // Lapisan tanah dalam
+    c.fillStyle = STYLE.soilDeep;
+    c.fillRect(0, GROUND_Y + 139, W, H - (GROUND_Y + 139));
+    c.beginPath();
+    c.moveTo(0, GROUND_Y + 139);
+    c.lineTo(W, GROUND_Y + 139);
+    c.stroke();
+
+    // Batu-batu kecil di cross-section tanah
+    const pebbles = [
+      [120, 980, 14], [260, 1010, 10], [490, 975, 16],
+      [610, 1015, 11], [380, 1020, 9], [180, 1025, 12]
+    ];
+    c.fillStyle = '#5A3722';
+    for (const [bx, by, br] of pebbles) {
+      c.beginPath();
+      c.ellipse(bx, by, br, br * 0.65, 0.2, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    }
+  }
+
+  function drawCloud(c, x, y, s) {
+    c.save();
+    c.translate(x, y);
+    c.scale(s, s);
+    c.fillStyle = '#FFFFFF';
+    c.beginPath();
+    c.arc(-30, 0, 24, 0, Math.PI * 2);
+    c.arc(0, -10, 32, 0, Math.PI * 2);
+    c.arc(34, 0, 24, 0, Math.PI * 2);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+
+  // Offscreen canvas untuk lapisan siluet keramaian (uji beban berat)
+  const crowdCanvas = document.createElement('canvas');
+  crowdCanvas.width = W;
+  crowdCanvas.height = 220;
+  const crowdCtx = crowdCanvas.getContext('2d');
+
+  function buildCrowdSilhouette() {
+    const c = crowdCtx;
+    c.clearRect(0, 0, W, 220);
+    c.fillStyle = 'rgba(43, 30, 26, 0.34)';
+    for (let i = 0; i < 11; i++) {
+      const cx = 55 + i * 62;
+      const ch = 125 + (i % 3) * 16;
+      // Badan siluet
+      drawRoundRect(c, cx - 22, 220 - ch + 38, 44, ch - 38, 16);
+      c.fill();
+      // Kepala siluet
+      c.beginPath();
+      c.arc(cx, 220 - ch + 18, 20, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+
+  buildStaticBackground();
+  buildCrowdSilhouette();
+
+  // =========================================================================
+  // 5. DEFINISI 7 POSE AWAL & 6 EKSPRESI WAJAH
+  // =========================================================================
+  // Sudut dalam radian (0 = lurus ke bawah untuk lengan/kaki, 0 = tegak untuk badan)
+  const POSES = {
+    netral: {
+      torso: 0.02, head: 0.0,
+      lThigh: -0.05, lShin: 0.06,
+      rThigh: 0.06, rShin: 0.04,
+      lUpper: 0.14, lFore: -0.18,
+      rUpper: -0.12, rFore: -0.15
+    },
+    membungkuk_menanam: {
+      torso: 0.68, head: -0.25,
+      lThigh: -0.52, lShin: 0.78,
+      rThigh: -0.22, rShin: 0.45,
+      lUpper: -0.45, lFore: -0.25,
+      rUpper: -0.58, rFore: -0.32
+    },
+    menyiram: {
+      torso: 0.16, head: 0.12,
+      lThigh: -0.12, lShin: 0.15,
+      rThigh: 0.14, rShin: 0.08,
+      lUpper: 0.25, lFore: -0.35,
+      rUpper: -0.78, rFore: -0.42
+    },
+    berdiri_sedih: {
+      torso: 0.22, head: 0.32,
+      lThigh: -0.04, lShin: 0.06,
+      rThigh: 0.04, rShin: 0.06,
+      lUpper: 0.08, lFore: -0.05,
+      rUpper: 0.05, rFore: -0.05
+    },
+    menunjuk: {
+      torso: -0.04, head: -0.05,
+      lThigh: -0.08, lShin: 0.08,
+      rThigh: 0.12, rShin: 0.05,
+      lUpper: 0.22, lFore: -0.30,
+      rUpper: -1.38, rFore: -0.08
+    },
+    berteriak: {
+      torso: -0.14, head: -0.22,
+      lThigh: -0.16, lShin: 0.18,
+      rThigh: 0.18, rShin: 0.12,
+      lUpper: -2.35, lFore: -0.35,
+      rUpper: -2.45, rFore: -0.30
+    },
+    buka_pintu: {
+      torso: 0.10, head: 0.02,
+      lThigh: -0.08, lShin: 0.10,
+      rThigh: 0.10, rShin: 0.05,
+      lUpper: 0.18, lFore: -0.25,
+      rUpper: -1.10, rFore: -0.45
+    }
+  };
+
+  function getWalkPose(phase) {
+    const s = Math.sin(phase * Math.PI * 2);
+    const c = Math.cos(phase * Math.PI * 2);
+    return {
+      torso: 0.08 + Math.abs(c) * 0.03,
+      head: -0.04,
+      lThigh: s * 0.48,
+      lShin: Math.max(0, -s * 0.55) + 0.12,
+      rThigh: -s * 0.48,
+      rShin: Math.max(0, s * 0.55) + 0.12,
+      lUpper: -s * 0.42,
+      lFore: -0.28 - Math.max(0, -s) * 0.2,
+      rUpper: s * 0.42,
+      rFore: -0.28 - Math.max(0, s) * 0.2
+    };
+  }
+
+  // =========================================================================
+  // 6. STATE ADEGAN & TIMELINE UJI 15 DETIK
+  // =========================================================================
+  const state = {
+    mode: 'idle', // 'idle' | 'play15' | 'record15'
+    elapsed: 0,
+    manualAction: 'netral',
+    manualExpr: 'senang',
+    manualCam: 'normal',
+    flatShading: true,
+    heavyLoad: false,
+    showSafeZone: false,
+    rainDrops: Array.from({ length: 42 }, (_, i) => ({
+      x: (i * 73) % W,
+      y: (i * 137) % H,
+      speed: 780 + (i % 5) * 90
+    })),
+    waterDrops: []
+  };
+
+  function evaluateTimeline15(t) {
+    // Default
+    let label = 'Tahun 1';
+    let x = 165;
+    let facing = 1;
+    let doorOpen = 0;
+    let plantGrowth = 0.05; // 0..1
+    let hasWaterCan = false;
+    let isWatering = false;
+    let expr = 'netral';
+    let cam = { zoom: 1.0, panX: 0, panY: 0 };
+    let pose = { ...POSES.netral };
+
+    if (t < 3.5) {
+      // BABAK 1 (0 - 3.5s): Pintu terbuka & Kakek jalan menuju petak tanah
+      label = 'Tahun 1 • Pagi';
+      const pDoor = Tween.easeOutBack(Tween.progress(t, 0.0, 0.9));
+      doorOpen = pDoor;
+
+      if (t < 0.8) {
+        pose = { ...POSES.buka_pintu };
+        expr = 'senang';
+      } else {
+        const pWalk = Tween.progress(t, 0.8, 3.4);
+        x = Tween.lerp(165, 365, Tween.easeInOutCubic(pWalk));
+        pose = getWalkPose(pWalk * 3.2);
+        expr = 'senang';
+      }
+      const pCam = Tween.easeInOutCubic(Tween.progress(t, 0.5, 3.5));
+      cam.zoom = Tween.lerp(1.0, 1.15, pCam);
+      cam.panX = Tween.lerp(0, -35, pCam);
+      cam.panY = Tween.lerp(0, -60, pCam);
+    } else if (t < 7.5) {
+      // BABAK 2 (3.5 - 7.5s): Membungkuk menanam bibit
+      label = 'Tahun 1 • Menanam';
+      doorOpen = 1;
+      x = 365;
+      const pBend = Tween.easeOutBack(Tween.progress(t, 3.5, 4.2));
+      const pStand = Tween.easeInOutCubic(Tween.progress(t, 6.8, 7.5));
+      const blend = pBend * (1 - pStand);
+      pose = blendPoses(POSES.netral, POSES.membungkuk_menanam, blend);
+      expr = t < 6.5 ? 'netral' : 'senang';
+      plantGrowth = Tween.lerp(0.05, 0.28, Tween.easeInOutCubic(Tween.progress(t, 4.5, 7.0)));
+
+      cam.zoom = 1.15;
+      cam.panX = -35;
+      cam.panY = -60;
+    } else if (t < 11.5) {
+      // BABAK 3 (7.5 - 11.5s): Menyiram bibit & bibit tumbuh
+      label = 'Tahun 2 • Menyiram';
+      doorOpen = 1;
+      x = 365;
+      hasWaterCan = true;
+      const pPour = Tween.easeOutBack(Tween.progress(t, 7.5, 8.1));
+      pose = blendPoses(POSES.netral, POSES.menyiram, pPour);
+      isWatering = t >= 8.0 && t <= 11.0;
+      expr = 'senang';
+
+      const pGrow = Tween.easeInOutCubic(Tween.progress(t, 8.2, 11.3));
+      plantGrowth = Tween.lerp(0.28, 0.78, pGrow);
+
+      const pCam = Tween.easeInOutCubic(Tween.progress(t, 7.5, 11.0));
+      cam.zoom = Tween.lerp(1.15, 1.32, pCam);
+      cam.panX = Tween.lerp(-35, -75, pCam);
+      cam.panY = Tween.lerp(-60, -145, pCam);
+    } else {
+      // BABAK 4 (11.5 - 15.0s): Tanaman mekar, kakek menunjuk & senang
+      label = 'Tahun 3 • Tumbuh Subur';
+      doorOpen = 1;
+      x = 365;
+      plantGrowth = Tween.lerp(0.78, 1.0, Tween.easeOutBack(Tween.progress(t, 11.5, 12.6)));
+
+      if (t < 13.4) {
+        const pPoint = Tween.easeOutBack(Tween.progress(t, 11.5, 12.1));
+        pose = blendPoses(POSES.netral, POSES.menunjuk, pPoint);
+        expr = 'kaget';
+      } else {
+        const pCheer = Tween.easeOutBack(Tween.progress(t, 13.4, 14.0));
+        pose = blendPoses(POSES.menunjuk, POSES.berteriak, pCheer);
+        expr = 'senang';
+      }
+
+      const pCam = Tween.easeInOutCubic(Tween.progress(t, 11.5, 14.8));
+      cam.zoom = Tween.lerp(1.32, 1.08, pCam);
+      cam.panX = Tween.lerp(-75, -20, pCam);
+      cam.panY = Tween.lerp(-145, -30, pCam);
+    }
+
+    return { label, x, facing, doorOpen, plantGrowth, hasWaterCan, isWatering, expr, cam, pose };
+  }
+
+  function blendPoses(a, b, t) {
+    const out = {};
+    for (const k of Object.keys(a)) {
+      out[k] = Tween.lerp(a[k], b[k], t);
+    }
+    return out;
+  }
+
+  // =========================================================================
+  // 7. RENDERER CANVAS 2D (PATH2D, GARIS 4PX SERAGAM, & SHADOW TOGGLE)
+  // =========================================================================
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  function fillAndStrokePart(ctx, fillPath, shadePath, fillColor, shadeColor) {
+    ctx.fillStyle = fillColor;
+    ctx.fill(fillPath);
+
+    if (state.flatShading && shadePath && shadeColor) {
+      ctx.fillStyle = shadeColor;
+      ctx.fill(shadePath);
+    }
+
+    ctx.strokeStyle = STYLE.stroke;
+    ctx.stroke(fillPath);
+  }
+
+  function drawSwingingDoor(ctx, openRatio) {
+    // Kusen pintu di x = 118..210, y = 675..920
+    const doorW = Math.max(14, 92 * (1 - openRatio * 0.84));
+    ctx.save();
+    ctx.translate(118, 675);
+    ctx.fillStyle = '#A66E38';
+    drawRoundRect(ctx, 0, 0, doorW, 245, 4);
+    ctx.fill();
+    if (state.flatShading) {
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      drawRoundRect(ctx, 0, 0, doorW * 0.28, 245, 3);
+      ctx.fill();
+    }
+    ctx.strokeStyle = STYLE.stroke;
+    ctx.stroke();
+
+    // Gagang pintu
+    ctx.fillStyle = STYLE.yellow;
+    ctx.beginPath();
+    ctx.arc(doorW - 10, 128, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPlantCrossSection(ctx, px, groundY, growth) {
+    ctx.save();
+    ctx.translate(px, groundY);
+
+    // 1. Akar di dalam potongan tanah (cross-section)
+    const rootDepth = 18 + growth * 76;
+    ctx.strokeStyle = '#D9B382';
+    ctx.beginPath();
+    ctx.moveTo(0, 12);
+    ctx.quadraticCurveTo(-8, 12 + rootDepth * 0.5, -18 * growth - 4, 12 + rootDepth);
+    ctx.moveTo(0, 18);
+    ctx.quadraticCurveTo(10, 18 + rootDepth * 0.55, 20 * growth + 4, 14 + rootDepth * 0.92);
+    ctx.stroke();
+
+    // Biji / umbi di tanah
+    ctx.fillStyle = '#E6C27A';
+    ctx.beginPath();
+    ctx.ellipse(0, 16, 11, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = STYLE.stroke;
+    ctx.stroke();
+
+    // 2. Batang & daun di atas tanah
+    const stemH = 14 + growth * 125;
+    ctx.strokeStyle = STYLE.stroke;
+    ctx.fillStyle = STYLE.leaf;
+
+    // Batang utama
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(growth * 8, -stemH * 0.5, 0, -stemH);
+    ctx.lineWidth = (4 + growth * 3) / currentZoom;
+    ctx.stroke();
+    ctx.lineWidth = STYLE.lineWidth / currentZoom;
+
+    // Sepasang daun bawah
+    if (growth > 0.15) {
+      const leafScale = Tween.clamp((growth - 0.15) / 0.85, 0.2, 1.15);
+      drawLeaf(ctx, 0, -stemH * 0.48, -0.65, leafScale);
+      drawLeaf(ctx, 0, -stemH * 0.56, 0.65, leafScale);
+    }
+    // Daun puncak
+    if (growth > 0.45) {
+      const topScale = Tween.clamp((growth - 0.45) / 0.55, 0.25, 1.2);
+      drawLeaf(ctx, 0, -stemH, -0.35, topScale * 0.95);
+      drawLeaf(ctx, 0, -stemH, 0.45, topScale * 0.9);
+    }
+
+    ctx.restore();
+  }
+
+  function drawLeaf(ctx, lx, ly, angle, scale) {
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = STYLE.leaf;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(18, -16, 38, 0);
+    ctx.quadraticCurveTo(18, 16, 0, 0);
+    ctx.closePath();
+    ctx.fill();
+    if (state.flatShading) {
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(18, 16, 38, 0);
+      ctx.lineTo(0, 0);
+      ctx.fill();
+    }
+    ctx.strokeStyle = STYLE.stroke;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCharacter(ctx, x, groundY, facing, pose, expr, hasWaterCan, timeSec) {
+    // Hitung tinggi pinggul dinamis agar kaki selalu menapak tanah (tidak melayang)
+    const lFootY = RIG.thighLen * Math.cos(pose.lThigh) + RIG.shinLen * Math.cos(pose.lThigh + pose.lShin);
+    const rFootY = RIG.thighLen * Math.cos(pose.rThigh) + RIG.shinLen * Math.cos(pose.rThigh + pose.rShin);
+    const maxLegDrop = Math.max(lFootY, rFootY);
+    const hipY = groundY - maxLegDrop - 8;
+
+    // Napas halus (1.8 detik siklus) & kedipan otomatis (tiap 3.2 detik)
+    const breathY = Math.sin(timeSec * 3.4) * 2.2;
+    const blinkCycle = timeSec % 3.2;
+    const isBlinking = blinkCycle > 3.05;
+
+    ctx.save();
+    ctx.translate(x, hipY);
+    ctx.scale(facing, 1);
+
+    // 1. Kaki Belakang (Kiri)
+    drawLeg(ctx, -10, 0, pose.lThigh, pose.lShin);
+
+    // 2. Lengan Belakang (Kiri)
+    ctx.save();
+    ctx.rotate(pose.torso);
+    drawArm(ctx, -14, -RIG.torsoH + 16 + breathY, pose.lUpper, pose.lFore, false);
+    ctx.restore();
+
+    // 3. Kaki Depan (Kanan)
+    drawLeg(ctx, 10, 0, pose.rThigh, pose.rShin);
+
+    // 4. Badan (Torso + Sarung)
+    ctx.save();
+    ctx.rotate(pose.torso);
+    ctx.translate(0, breathY);
+
+    fillAndStrokePart(ctx, PART_PATHS.torso, PART_PATHS.torsoShade, STYLE.shirt, 'rgba(0,0,0,0.12)');
+
+    // Sarung bagian bawah torso
+    ctx.save();
+    ctx.clip(PART_PATHS.torso);
+    ctx.fillStyle = STYLE.sarung;
+    ctx.fillRect(-RIG.torsoW / 2, -RIG.torsoH * 0.44, RIG.torsoW, RIG.torsoH * 0.46);
+    ctx.fillStyle = STYLE.sarungStripe;
+    ctx.fillRect(-RIG.torsoW / 2, -RIG.torsoH * 0.30, RIG.torsoW, 8);
+    if (state.flatShading) {
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillRect(-RIG.torsoW / 2, -RIG.torsoH * 0.44, RIG.torsoW * 0.34, RIG.torsoH * 0.46);
+    }
+    ctx.restore();
+    ctx.strokeStyle = STYLE.stroke;
+    ctx.stroke(PART_PATHS.torso);
+
+    // 5. Kepala & Wajah (6 Ekspresi + Kedipan)
+    ctx.save();
+    ctx.translate(2, -RIG.torsoH + 4);
+    ctx.rotate(pose.head);
+    drawHeadAndFace(ctx, expr, isBlinking);
+    ctx.restore();
+
+    // 6. Lengan Depan (Kanan) + Kaleng Siram Opsional
+    drawArm(ctx, 14, -RIG.torsoH + 18, pose.rUpper, pose.rFore, hasWaterCan);
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawLeg(ctx, ox, oy, thighAng, shinAng) {
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(thighAng);
+    fillAndStrokePart(ctx, PART_PATHS.thigh, PART_PATHS.thighShade, STYLE.sarung, 'rgba(0,0,0,0.12)');
+
+    ctx.translate(0, RIG.thighLen);
+    ctx.rotate(shinAng);
+    fillAndStrokePart(ctx, PART_PATHS.shin, PART_PATHS.shinShade, STYLE.skin, 'rgba(0,0,0,0.12)');
+
+    ctx.translate(0, RIG.shinLen);
+    ctx.rotate(-(thighAng + shinAng)); // Sepatu selalu datar sejajar tanah
+    fillAndStrokePart(ctx, PART_PATHS.shoe, PART_PATHS.shoeShade, STYLE.shoe, 'rgba(0,0,0,0.12)');
+    ctx.restore();
+  }
+
+  function drawArm(ctx, ox, oy, upperAng, foreAng, withWaterCan) {
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(upperAng);
+    fillAndStrokePart(ctx, PART_PATHS.upperArm, PART_PATHS.upperArmShade, STYLE.skin, 'rgba(0,0,0,0.12)');
+
+    ctx.translate(0, RIG.upperArmLen);
+    ctx.rotate(foreAng);
+    fillAndStrokePart(ctx, PART_PATHS.foreArm, PART_PATHS.foreArmShade, STYLE.skin, 'rgba(0,0,0,0.12)');
+
+    ctx.translate(0, RIG.foreArmLen);
+    fillAndStrokePart(ctx, PART_PATHS.hand, PART_PATHS.handShade, STYLE.skin, 'rgba(0,0,0,0.12)');
+
+    if (withWaterCan) {
+      ctx.save();
+      ctx.translate(18, 6);
+      ctx.rotate(0.45);
+      fillAndStrokePart(ctx, PART_PATHS.canBody, PART_PATHS.canShade, STYLE.blue, 'rgba(0,0,0,0.12)');
+      // Corong kaleng siram
+      ctx.strokeStyle = STYLE.stroke;
+      ctx.beginPath();
+      ctx.moveTo(18, 4);
+      ctx.lineTo(38, -12);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function drawHeadAndFace(ctx, expr, isBlinking) {
+    fillAndStrokePart(ctx, PART_PATHS.head, PART_PATHS.headShade, STYLE.skin, 'rgba(0,0,0,0.12)');
+
+    // Rambut uban samping & belakang
+    ctx.fillStyle = STYLE.hair;
+    ctx.beginPath();
+    ctx.arc(-28, -RIG.headH + 22, 16, 0, Math.PI * 2);
+    ctx.arc(-14, -RIG.headH + 10, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Kumis putih khas kakek
+    ctx.fillStyle = STYLE.hair;
+    ctx.beginPath();
+    ctx.ellipse(16, -24, 15, 6, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Hidung bulat kecil
+    ctx.fillStyle = STYLE.skin;
+    ctx.beginPath();
+    ctx.arc(24, -36, 6, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Mata & Alis (6 ekspresi sesuai Lembar Gaya)
+    const eyeX = 14;
+    const eyeY = -46;
+
+    // Alis tebal
+    ctx.strokeStyle = STYLE.stroke;
+    ctx.beginPath();
+    if (expr === 'senang') {
+      ctx.moveTo(eyeX - 9, eyeY - 14);
+      ctx.quadraticCurveTo(eyeX, eyeY - 19, eyeX + 9, eyeY - 14);
+    } else if (expr === 'kaget') {
+      ctx.moveTo(eyeX - 9, eyeY - 18);
+      ctx.quadraticCurveTo(eyeX, eyeY - 23, eyeX + 9, eyeY - 18);
+    } else if (expr === 'takut') {
+      ctx.moveTo(eyeX - 9, eyeY - 17);
+      ctx.lineTo(eyeX + 9, eyeY - 11);
+    } else if (expr === 'marah') {
+      ctx.moveTo(eyeX - 9, eyeY - 10);
+      ctx.lineTo(eyeX + 9, eyeY - 16);
+    } else if (expr === 'sedih') {
+      ctx.moveTo(eyeX - 9, eyeY - 11);
+      ctx.lineTo(eyeX + 9, eyeY - 17);
+    } else {
+      ctx.moveTo(eyeX - 8, eyeY - 13);
+      ctx.lineTo(eyeX + 8, eyeY - 13);
+    }
+    ctx.stroke();
+
+    // Mata
+    if (isBlinking || expr === 'senang') {
+      ctx.beginPath();
+      if (expr === 'senang' && !isBlinking) {
+        ctx.arc(eyeX, eyeY + 1, 6, Math.PI, 0);
+      } else {
+        ctx.moveTo(eyeX - 6, eyeY);
+        ctx.lineTo(eyeX + 6, eyeY);
+      }
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = STYLE.stroke;
+      const rEye = expr === 'kaget' ? 5.5 : 4;
+      ctx.beginPath();
+      ctx.arc(eyeX, eyeY, rEye, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Mulut
+    ctx.beginPath();
+    if (expr === 'senang') {
+      ctx.fillStyle = STYLE.red;
+      ctx.arc(15, -16, 7, 0, Math.PI);
+      ctx.fill();
+      ctx.stroke();
+    } else if (expr === 'kaget') {
+      ctx.fillStyle = STYLE.stroke;
+      ctx.ellipse(16, -15, 5, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (expr === 'marah' || expr === 'sedih') {
+      ctx.arc(15, -11, 7, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    } else if (expr === 'takut') {
+      ctx.moveTo(10, -14);
+      ctx.quadraticCurveTo(15, -17, 20, -14);
+      ctx.stroke();
+    } else {
+      ctx.moveTo(11, -15);
+      ctx.lineTo(20, -15);
+      ctx.stroke();
+    }
+  }
+
+  let currentZoom = 1.0;
+
+  function renderFrame(dt, nowSec) {
+    let scene;
+    if (state.mode === 'play15' || state.mode === 'record15') {
+      scene = evaluateTimeline15(state.elapsed);
+    } else {
+      const camMap = {
+        normal: { zoom: 1.0, panX: 0, panY: 0 },
+        zoom_in: { zoom: 1.35, panX: -55, panY: -120 },
+        focus_plant: { zoom: 1.45, panX: -125, panY: -210 }
+      };
+      const pose = state.manualAction === 'jalan'
+        ? getWalkPose((nowSec * 1.1) % 1)
+        : (POSES[state.manualAction] || POSES.netral);
+      scene = {
+        label: 'Mode Uji Manual',
+        x: 340,
+        facing: 1,
+        doorOpen: state.manualAction === 'buka_pintu' ? 1 : 0.25,
+        plantGrowth: 0.72,
+        hasWaterCan: state.manualAction === 'menyiram',
+        isWatering: state.manualAction === 'menyiram',
+        expr: state.manualExpr,
+        cam: camMap[state.manualCam] || camMap.normal,
+        pose
+      };
+    }
+
+    currentZoom = scene.cam.zoom;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Transformasi kamera mulus
+    ctx.translate(W / 2 + scene.cam.panX, H / 2 + scene.cam.panY);
+    ctx.scale(currentZoom, currentZoom);
+    ctx.translate(-W / 2, -H / 2);
+
+    // 1. Latar statis dari offscreen canvas (1x blit cepat)
+    ctx.drawImage(bgCanvas, 0, 0);
+
+    // 2. Lapisan keramaian siluet (jika Beban Berat aktif)
+    if (state.heavyLoad) {
+      const swayX = Math.sin(nowSec * 4.5) * 6;
+      const swayY = Math.abs(Math.cos(nowSec * 4.5)) * 3;
+      ctx.drawImage(crowdCanvas, swayX, GROUND_Y - 216 + swayY);
+    }
+
+    // Atur ketebalan garis 4 px tetap konsisten saat kamera zoom
+    ctx.lineWidth = STYLE.lineWidth / currentZoom;
+
+    // 3. Pintu berayun
+    drawSwingingDoor(ctx, scene.doorOpen);
+
+    // 4. Tanaman tumbuh + akar cross-section
+    drawPlantCrossSection(ctx, 455, GROUND_Y, scene.plantGrowth);
+
+    // 5. Karakter Kakek bersendi
+    drawCharacter(ctx, scene.x, GROUND_Y, scene.facing, scene.pose, scene.expr, scene.hasWaterCan, nowSec);
+
+    // 6. Partikel air siraman
+    if (scene.isWatering && Math.random() < 0.65) {
+      state.waterDrops.push({
+        x: scene.x + 56 + (Math.random() - 0.5) * 10,
+        y: GROUND_Y - 145,
+        vx: 45 + Math.random() * 25,
+        vy: 140 + Math.random() * 60
+      });
+    }
+    ctx.fillStyle = STYLE.blue;
+    for (let i = state.waterDrops.length - 1; i >= 0; i--) {
+      const p = state.waterDrops[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 420 * dt;
+      if (p.y >= GROUND_Y) {
+        state.waterDrops.splice(i, 1);
+        continue;
+      }
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+
+    // 7. Efek cuaca hujan (Lapisan layar penuh tanpa zoom)
+    if (state.heavyLoad) {
+      ctx.fillStyle = STYLE.rainTint;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(225, 240, 255, 0.72)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (const r of state.rainDrops) {
+        r.y += r.speed * dt;
+        r.x -= r.speed * 0.18 * dt;
+        if (r.y > H) { r.y = -20; r.x = (r.x + 190) % W; }
+        if (r.x < 0) r.x += W;
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(r.x - 5, r.y + 22);
+      }
+      ctx.stroke();
+    }
+
+    // 8. Kapsul Label Waktu ("Tahun 1") di bawah Safe Zone atas (y = 128)
+    drawTimeCapsule(ctx, scene.label);
+
+    // 9. Overlay Area Aman (Safe Zone 8% atas, 18% bawah, 14% kanan)
+    if (state.showSafeZone) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(214, 69, 69, 0.24)';
+      ctx.fillRect(0, 0, W, H * 0.08);
+      ctx.fillRect(0, H * 0.82, W, H * 0.18);
+      ctx.fillRect(W * 0.86, H * 0.08, W * 0.14, H * 0.74);
+      ctx.restore();
+    }
+  }
+
+  function drawTimeCapsule(ctx, text) {
+    ctx.save();
+    ctx.font = '800 28px system-ui, -apple-system, sans-serif';
+    const textW = ctx.measureText(text).width;
+    const boxW = textW + 48;
+    const boxH = 54;
+    const bx = 42;
+    const by = 126; // Di bawah 8% safe zone atas (102px)
+
+    ctx.fillStyle = STYLE.cardBg;
+    ctx.strokeStyle = STYLE.stroke;
+    ctx.lineWidth = STYLE.lineWidth;
+    drawRoundRect(ctx, bx, by, boxW, boxH, 27);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = STYLE.stroke;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, bx + 24, by + boxH / 2 + 1);
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 8. LOOP RENDER, WAKE LOCK, & PROFILER MEDIARECORDER
+  // =========================================================================
+  let lastTs = performance.now();
+  let hudAccum = 0;
+  let hudFrames = 0;
+
+  // Profiler perekaman
+  let recorder = null;
+  let recordedChunks = [];
+  let recordedUrl = null;
+  let wakeLockObj = null;
+  let prof = null;
+
+  async function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator && !wakeLockObj) {
+        wakeLockObj = await navigator.wakeLock.request('screen');
+        wakeLockObj.addEventListener('release', () => { wakeLockObj = null; });
+      }
+    } catch (_) {}
+  }
+
+  function releaseWakeLock() {
+    if (wakeLockObj) {
+      wakeLockObj.release().catch(() => {});
+      wakeLockObj = null;
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.mode === 'record15') {
+      requestWakeLock();
+    }
+  });
+
+  function getBestMime() {
+    const candidates = [
+      'video/mp4;codecs=avc1',
+      'video/mp4',
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm'
+    ];
+    for (const m of candidates) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+    }
+    return '';
+  }
+
+  async function start15SecTest(withRecord) {
+    if (state.mode === 'record15') return;
+    state.elapsed = 0;
+    state.waterDrops = [];
+
+    if (!withRecord) {
+      state.mode = 'play15';
+      document.getElementById('hudMode').textContent = 'PLAY 15S';
+      return;
+    }
+
+    if (recordedUrl) {
+      URL.revokeObjectURL(recordedUrl);
+      recordedUrl = null;
+    }
+    document.getElementById('btnDownload').style.display = 'none';
+
+    const mime = getBestMime();
+    const stream = canvas.captureStream(TARGET_FPS);
+    recordedChunks = [];
+
+    try {
+      recorder = mime
+        ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2600000 })
+        : new MediaRecorder(stream, { videoBitsPerSecond: 2600000 });
+    } catch (e) {
+      alert('MediaRecorder gagal dimulai: ' + e.message);
+      return;
+    }
+
+    prof = {
+      startTime: performance.now(),
+      lastFrameTime: performance.now(),
+      frameCount: 0,
+      minFps: 999,
+      droppedFrames: 0,
+      shadingOn: state.flatShading,
+      heavyOn: state.heavyLoad
+    };
+
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+    };
+
+    recorder.onstop = () => {
+      releaseWakeLock();
+      const actualMime = recorder.mimeType || mime || 'video/webm';
+      const ext = actualMime.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
+      const blob = new Blob(recordedChunks, { type: actualMime });
+      recordedUrl = URL.createObjectURL(blob);
+
+      const dlBtn = document.getElementById('btnDownload');
+      dlBtn.style.display = 'block';
+      dlBtn.textContent = `⬇️ Unduh Video Hasil (${(blob.size / (1024 * 1024)).toFixed(2)} MB • .${ext})`;
+      dlBtn.onclick = () => {
+        const a = document.createElement('a');
+        a.href = recordedUrl;
+        a.download = `uji-fase0-${prof.shadingOn ? 'bayangan-ON' : 'bayangan-OFF'}.${ext}`;
+        a.click();
+      };
+
+      const totalSec = Math.max(0.1, (performance.now() - prof.startTime) / 1000);
+      const avgFps = prof.frameCount / totalSec;
+      const minFps = prof.minFps === 999 ? avgFps : prof.minFps;
+      const statusText = avgFps >= 24 ? 'LULUS (>= 24 FPS)' : 'DI BAWAH TARGET (< 24 FPS)';
+
+      document.getElementById('reportBox').textContent =
+        `HASIL UJI FASE 0 (15 DETIK)\n` +
+        `• Bayangan Datar 12% : ${prof.shadingOn ? 'ON (Semua Bagian)' : 'OFF (Tanpa Bayangan)'}\n` +
+        `• Beban Berat        : ${prof.heavyOn ? 'ON (Keramaian + Hujan)' : 'OFF (Adegan Standar)'}\n` +
+        `• FPS Rata-rata      : ${avgFps.toFixed(1)} fps\n` +
+        `• FPS Minimum        : ${minFps.toFixed(1)} fps\n` +
+        `• Frame Terlewat     : ${prof.droppedFrames} frame\n` +
+        `• Format File        : ${actualMime} (${(blob.size / (1024 * 1024)).toFixed(2)} MB)\n` +
+        `• Kesimpulan         : ${statusText}`;
+
+      state.mode = 'idle';
+      document.getElementById('hudMode').textContent = 'SELESAI';
+      document.getElementById('btnRec15').disabled = false;
+      document.getElementById('btnPlay15').disabled = false;
+    };
+
+    await requestWakeLock();
+    state.mode = 'record15';
+    document.getElementById('hudMode').textContent = '● REC 15S';
+    document.getElementById('btnRec15').disabled = true;
+    document.getElementById('btnPlay15').disabled = true;
+    recorder.start(250);
+  }
+
+  function mainLoop(now) {
+    const dt = Math.min(0.1, (now - lastTs) / 1000);
+    lastTs = now;
+
+    if (state.mode === 'play15' || state.mode === 'record15') {
+      state.elapsed += dt;
+
+      if (state.mode === 'record15' && prof) {
+        const frameDeltaMs = now - prof.lastFrameTime;
+        prof.lastFrameTime = now;
+        prof.frameCount++;
+
+        if (prof.frameCount > 3 && frameDeltaMs > 0) {
+          const instFps = 1000 / frameDeltaMs;
+          if (instFps < prof.minFps) prof.minFps = instFps;
+          const expectedFrames = Math.round(frameDeltaMs / (1000 / TARGET_FPS));
+          if (expectedFrames > 1) {
+            prof.droppedFrames += (expectedFrames - 1);
+          }
+        }
+      }
+
+      if (state.elapsed >= 15.0) {
+        state.elapsed = 15.0;
+        renderFrame(dt, now / 1000);
+        if (state.mode === 'record15' && recorder && recorder.state === 'recording') {
+          recorder.stop();
+        } else {
+          state.mode = 'idle';
+          document.getElementById('hudMode').textContent = 'PREVIEW';
+        }
+      } else {
+        renderFrame(dt, now / 1000);
+      }
+    } else {
+      renderFrame(dt, now / 1000);
+    }
+
+    // Update HUD setiap 0.4 detik
+    hudAccum += dt;
+    hudFrames++;
+    if (hudAccum >= 0.4) {
+      const liveFps = Math.round(hudFrames / hudAccum);
+      document.getElementById('hudFps').textContent = `FPS: ${liveFps}`;
+      document.getElementById('hudTime').textContent = `${state.elapsed.toFixed(1)}s / 15.0s`;
+      hudAccum = 0;
+      hudFrames = 0;
+    }
+
+    requestAnimationFrame(mainLoop);
+  }
+
+  // =========================================================================
+  // 9. KONTROL UI INTERAKTIF
+  // =========================================================================
+  document.getElementById('btnPlay15').onclick = () => start15SecTest(false);
+  document.getElementById('btnRec15').onclick = () => start15SecTest(true);
+
+  document.getElementById('chkShading').onchange = (e) => {
+    state.flatShading = e.target.checked;
+  };
+  document.getElementById('chkHeavy').onchange = (e) => {
+    state.heavyLoad = e.target.checked;
+  };
+  document.getElementById('chkSafeZone').onchange = (e) => {
+    state.showSafeZone = e.target.checked;
+  };
+
+  document.getElementById('btnCopyReport').onclick = async () => {
+    const txt = document.getElementById('reportBox').textContent;
+    try {
+      await navigator.clipboard.writeText(txt);
+      alert('Hasil uji FPS berhasil disalin!');
+    } catch (_) {
+      alert('Silakan blok dan salin teks di kotak hasil uji.');
+    }
+  };
+
+  // Tombol 7 Aksi Awal
+  const actionsList = [
+    ['jalan', '🚶 Jalan'],
+    ['membungkuk_menanam', '🌱 Menanam'],
+    ['menyiram', '🚿 Menyiram'],
+    ['berdiri_sedih', '😔 Sedih'],
+    ['menunjuk', '👉 Menunjuk'],
+    ['berteriak', '🗣️ Berteriak'],
+    ['buka_pintu', '🚪 Buka Pintu']
+  ];
+  const actContainer = document.getElementById('actionButtons');
+  actionsList.forEach(([id, label]) => {
+    const btn = document.createElement('button');
+    btn.textContent = label;
+    btn.onclick = () => {
+      state.mode = 'idle';
+      state.manualAction = id;
+      document.getElementById('hudMode').textContent = 'MANUAL';
+    };
+    actContainer.appendChild(btn);
+  });
+
+  // Tombol 6 Ekspresi
+  const exprList = [
+    ['netral', '😐 Netral'],
+    ['senang', '😄 Senang'],
+    ['kaget', '😲 Kaget'],
+    ['takut', '😨 Takut'],
+    ['marah', '😠 Marah'],
+    ['sedih', '😢 Sedih']
+  ];
+  const exprContainer = document.getElementById('exprButtons');
+  exprList.forEach(([id, label]) => {
+    const btn = document.createElement('button');
+    btn.textContent = label;
+    btn.onclick = () => {
+      state.mode = 'idle';
+      state.manualExpr = id;
+    };
+    exprContainer.appendChild(btn);
+  });
+
+  document.querySelectorAll('[data-cam]').forEach((btn) => {
+    btn.onclick = () => {
+      state.mode = 'idle';
+      state.manualCam = btn.getAttribute('data-cam');
+    };
+  });
+
+  requestAnimationFrame(mainLoop);
+})();
+</script>
+</body>
+</html>
