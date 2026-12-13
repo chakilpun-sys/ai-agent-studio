@@ -1664,64 +1664,204 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
     }
 
     // ==================== PHONE-OPTIMIZED BGM + AUTO-DUCKING + SFX ====================
-    function startProceduralBGM(ctxAudio, bgmInputNode, bgmType) {
-      // Mid-range melodic sequences tailored for mobile phone speaker clarity
-      const notesMap = {
-        satire: [261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 293.66, 392.00],
-        mystery: [220.00, 233.08, 261.63, 233.08, 196.00, 220.00, 246.94, 196.00],
-        tech: [220.00, 261.63, 329.63, 440.00, 329.63, 293.66, 392.00, 329.63],
-        psych: [220.00, 261.63, 329.63, 392.00, 349.23, 293.66, 261.63, 329.63],
-        edu: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 392.00, 329.63]
+    // ---- BGM modern (sintetis, offline): drum + bass + akor per "suasana" dari sutradara ----
+    const m2f = (n) => 440 * Math.pow(2, (n - 69) / 12);
+    const BGM_MOODS = {
+      santai_ironis: {
+        bpm: 84, swing: 0.16, gain: 1.0, chord: 'epiano',
+        prog: [[57, 60, 64, 67], [53, 57, 60, 64], [60, 64, 67, 71], [55, 59, 62, 65]], roots: [45, 41, 48, 43],
+        kick: [0, 10], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], chordSteps: [0, 6], bassSteps: [0, 10]
+      },
+      upbeat_usil: {
+        bpm: 108, swing: 0, gain: 0.9, chord: 'pluck',
+        prog: [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]], roots: [48, 43, 45, 41],
+        kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14], chordSteps: [0, 3, 6, 10, 12], bassSteps: [0, 3, 6, 8, 11, 14]
+      },
+      tegang_lucu: {
+        bpm: 96, swing: 0, gain: 0.95, chord: 'stab',
+        prog: [[62, 65, 69], [58, 62, 65], [60, 64, 67], [57, 61, 64]], roots: [50, 46, 48, 45],
+        kick: [0, 8], snare: [12], hat: [0, 2, 4, 6, 8, 10, 12, 14], chordSteps: [0, 6, 10], bassSteps: [0, 2, 4, 6, 8, 10, 12, 14]
+      },
+      datar_dramatis: {
+        bpm: 72, swing: 0, gain: 0.8, chord: 'pad',
+        prog: [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59]], roots: [45, 41, 38, 40],
+        kick: [0], snare: [], hat: [], chordSteps: [0], bassSteps: [0]
+      }
+    };
+
+    function bgmNoiseBuf(c) {
+      const n = c.sampleRate;
+      const b = c.createBuffer(1, n, c.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      return b;
+    }
+
+    function bgmKick(S, t, g) {
+      const c = S.ctx;
+      const o = c.createOscillator();
+      const e = c.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(165, t);
+      o.frequency.exponentialRampToValueAtTime(48, t + 0.12);
+      e.gain.setValueAtTime(0.0001, t);
+      e.gain.exponentialRampToValueAtTime(0.9 * g, t + 0.005);
+      e.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(e); e.connect(S.dest);
+      o.start(t); o.stop(t + 0.24);
+      const o2 = c.createOscillator();
+      const e2 = c.createGain();
+      o2.type = 'triangle';
+      o2.frequency.setValueAtTime(210, t);
+      o2.frequency.exponentialRampToValueAtTime(110, t + 0.06);
+      e2.gain.setValueAtTime(0.0001, t);
+      e2.gain.exponentialRampToValueAtTime(0.35 * g, t + 0.004);
+      e2.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+      o2.connect(e2); e2.connect(S.dest);
+      o2.start(t); o2.stop(t + 0.1);
+    }
+
+    function bgmNoise(S, t, dur, type, freq, q, g, att) {
+      const c = S.ctx;
+      const src = c.createBufferSource();
+      src.buffer = S.noise;
+      const f = c.createBiquadFilter();
+      f.type = type; f.frequency.value = freq; f.Q.value = q;
+      const e = c.createGain();
+      e.gain.setValueAtTime(0.0001, t);
+      e.gain.exponentialRampToValueAtTime(Math.max(0.0002, g), t + (att || 0.002));
+      e.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f); f.connect(e); e.connect(S.dest);
+      src.start(t, Math.random() * 0.5, dur + 0.05);
+    }
+
+    function bgmClap(S, t, g) {
+      bgmNoise(S, t, 0.13, 'bandpass', 1700, 0.9, 0.55 * g, 0.002);
+      bgmNoise(S, t + 0.014, 0.1, 'bandpass', 2100, 0.9, 0.4 * g, 0.002);
+    }
+
+    function bgmHat(S, t, g) {
+      bgmNoise(S, t, 0.035, 'highpass', 7500, 0.7, 0.16 * g, 0.001);
+    }
+
+    function bgmChord(S, midis, t, dur, style, g) {
+      const c = S.ctx;
+      midis.forEach((m, i) => {
+        const f = m2f(m);
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        const e = c.createGain();
+        let types; let peak; let rel; let cutoff;
+        if (style === 'epiano') { types = ['sine', 'triangle']; peak = 0.11; rel = Math.min(dur, 1.1); cutoff = 2200; }
+        else if (style === 'pluck') { types = ['triangle']; peak = 0.13; rel = 0.3; cutoff = 2800; }
+        else if (style === 'stab') { types = ['sawtooth']; peak = 0.06; rel = 0.18; cutoff = 1500; }
+        else { types = ['triangle', 'triangle']; peak = 0.085; rel = dur; cutoff = 950; }
+        lp.frequency.value = cutoff;
+        const att = style === 'pad' ? 0.35 : 0.008;
+        e.gain.setValueAtTime(0.0001, t);
+        e.gain.exponentialRampToValueAtTime(peak * g, t + att);
+        e.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(att + 0.05, rel));
+        types.forEach((ty, k) => {
+          const o = c.createOscillator();
+          o.type = ty;
+          o.frequency.value = f * (style === 'epiano' && k === 1 ? 2 : 1);
+          o.detune.value = (k === 1 && style === 'pad') ? 7 : (i % 2 ? 4 : -4);
+          o.connect(lp);
+          o.start(t);
+          o.stop(t + Math.max(att + 0.06, rel) + 0.05);
+        });
+        lp.connect(e); e.connect(S.dest);
+      });
+    }
+
+    function bgmBass(S, midi, t, dur, g, saw) {
+      const c = S.ctx;
+      const e = c.createGain();
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = saw ? 700 : 900;
+      e.gain.setValueAtTime(0.0001, t);
+      e.gain.exponentialRampToValueAtTime(0.3 * g, t + 0.01);
+      e.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      [[saw ? 'sawtooth' : 'triangle', midi + 12, 1], ['sine', midi, 0.6]].forEach((p) => {
+        const o = c.createOscillator();
+        const og = c.createGain();
+        o.type = p[0]; o.frequency.value = m2f(p[1]); og.gain.value = p[2];
+        o.connect(og); og.connect(lp);
+        o.start(t); o.stop(t + dur + 0.03);
+      });
+      lp.connect(e); e.connect(S.dest);
+    }
+
+    // Menjadwalkan semua not yang jatuh dalam jendela waktu [tFrom, tTo). Dipakai pemutar dan uji offline.
+    function jadwalkanBGM(S, tFrom, tTo) {
+      const M = S.mood;
+      const stepDur = 60 / M.bpm / 4;
+      const gM = M.gain * S.gainMul;
+      while (S.t0 + S.nextStep * stepDur < tTo) {
+        const step = S.nextStep++;
+        const barIdx = Math.floor(step / 16);
+        const st = step % 16;
+        let t = S.t0 + step * stepDur;
+        if (M.swing && st % 4 === 2) t += M.swing * stepDur * 2;
+        if (t < tFrom - 0.02) continue;
+        const rel = t - S.t0;
+        const turun = S.tPunch != null && rel >= S.tPunch - 0.85 && rel < S.tPunch - 0.02;
+        if (S.tPunch != null && !S.impactDone && rel >= S.tPunch - 0.02) {
+          S.impactDone = true;
+          bgmKick(S, t, gM * 1.1);
+          bgmClap(S, t, gM);
+        }
+        const chord = M.prog[barIdx % M.prog.length];
+        const root = M.roots[barIdx % M.roots.length];
+        const barDur = stepDur * 16;
+        if (M.chordSteps.includes(st)) bgmChord(S, chord, t, M.chord === 'pad' ? barDur : stepDur * 4, M.chord, gM * (turun ? 0.55 : 1));
+        if (turun) continue;
+        if (M.kick.includes(st)) bgmKick(S, t, gM);
+        if (M.snare.includes(st)) bgmClap(S, t, gM);
+        if (M.hat.includes(st)) bgmHat(S, t, gM * (st % 4 === 0 ? 1.2 : 0.8));
+        if (M.bassSteps.includes(st)) bgmBass(S, root, t, stepDur * (M.bassSteps.length > 4 ? 1.6 : 3.2), gM, M === BGM_MOODS.tegang_lucu);
+      }
+    }
+
+    function startProceduralBGM(ctxAudio, bgmInputNode, opts) {
+      opts = (opts && typeof opts === 'object') ? opts : {};
+      const bus = ctxAudio.createGain();
+      bus.gain.value = 1;
+      bus.connect(bgmInputNode);
+      const nama = BGM_MOODS[opts.suasana] ? opts.suasana : 'santai_ironis';
+      const S = {
+        ctx: ctxAudio, dest: bus, mood: BGM_MOODS[nama], noise: bgmNoiseBuf(ctxAudio),
+        t0: typeof opts.t0 === 'number' ? opts.t0 : ctxAudio.currentTime + 0.08,
+        tPunch: typeof opts.tPunch === 'number' ? opts.tPunch : null,
+        nextStep: 0, impactDone: false, gainMul: opts.sensitif ? 0.75 : 1
       };
-      const seq = notesMap[bgmType] || notesMap.tech;
-      let step = 0;
-
-      const intervalMs = bgmType === 'mystery' ? 560 : 350;
-
-      const triggerNote = () => {
+      const tick = () => {
         if (!isPlaying) return;
         const now = ctxAudio.currentTime;
-        const freq = seq[step % seq.length];
-
-        // Primary melody voice
-        const osc = ctxAudio.createOscillator();
-        const noteGain = ctxAudio.createGain();
-        osc.type = bgmType === 'mystery' ? 'sawtooth' : bgmType === 'tech' ? 'triangle' : 'sine';
-        osc.frequency.setValueAtTime(freq, now);
-
-        noteGain.gain.setValueAtTime(0.001, now);
-        noteGain.gain.exponentialRampToValueAtTime(0.45, now + 0.03);
-        noteGain.gain.exponentialRampToValueAtTime(0.001, now + (intervalMs / 1000) * 0.92);
-
-        osc.connect(noteGain);
-        noteGain.connect(bgmInputNode);
-        osc.start(now);
-        osc.stop(now + (intervalMs / 1000));
-
-        // Mid-range harmonic companion on every beat so phone speakers reproduce full body
-        const harm = ctxAudio.createOscillator();
-        const harmGain = ctxAudio.createGain();
-        harm.type = 'triangle';
-        harm.frequency.setValueAtTime(step % 2 === 0 ? freq * 1.5 : freq * 0.75, now);
-
-        harmGain.gain.setValueAtTime(0.001, now);
-        harmGain.gain.exponentialRampToValueAtTime(0.28, now + 0.035);
-        harmGain.gain.exponentialRampToValueAtTime(0.001, now + (intervalMs / 1000) * 0.85);
-
-        harm.connect(harmGain);
-        harmGain.connect(bgmInputNode);
-        harm.start(now);
-        harm.stop(now + (intervalMs / 1000) * 0.9);
-
-        step++;
+        jadwalkanBGM(S, now, now + 0.7);
       };
-
-      triggerNote();
-      const timer = setInterval(triggerNote, intervalMs);
-
+      tick();
+      const timer = setInterval(tick, 120);
       return () => {
         clearInterval(timer);
+        try { bus.gain.setTargetAtTime(0, ctxAudio.currentTime, 0.03); } catch (_) {}
+        setTimeout(() => { try { bus.disconnect(); } catch (_) {} }, 500);
       };
+    }
+
+    // Waktu (detik dari awal video) kalimat punchline = kalimat kedua dari belakang.
+    function waktuPunchline() {
+      if (rigError || !currentProject || !currentProject.scenes || !currentProject.scenes[0] || !currentProject.scenes[0].bgId) return null;
+      const starts = [];
+      let cum = 0;
+      currentProject.scenes.forEach((sc, i) => {
+        const buf = sceneAudioBuffers[i];
+        const d = (buf && buf.duration) || sc.dur || 3;
+        window.ADEGAN.waktuKalimat(sc, d).forEach((sg) => starts.push(cum + sg.start));
+        cum += d;
+      });
+      return starts.length >= 3 ? starts[starts.length - 2] : null;
     }
 
     function scheduleAutoDucking(ctxAudio, duckGainNode, sceneRanges, totalEndTime) {
@@ -1811,13 +1951,13 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         const popTime = t + 0.06;
         const osc = ctxAudio.createOscillator();
         const gain = ctxAudio.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(587.33, popTime);
-        osc.frequency.exponentialRampToValueAtTime(1174.66, popTime + 0.075);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(420, popTime);
+        osc.frequency.exponentialRampToValueAtTime(1250, popTime + 0.06);
 
         gain.gain.setValueAtTime(0.001, popTime);
-        gain.gain.exponentialRampToValueAtTime(0.62, popTime + 0.018);
-        gain.gain.exponentialRampToValueAtTime(0.001, popTime + 0.26);
+        gain.gain.exponentialRampToValueAtTime(0.6, popTime + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, popTime + 0.16);
 
         osc.connect(gain);
         gain.connect(sfxDestNode);
@@ -2482,8 +2622,19 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       masterComp.ratio.value = 4;
       masterComp.attack.value = 0.006;
       masterComp.release.value = 0.16;
-      masterComp.connect(outputTarget);
-      if (recordMode) masterComp.connect(ctxAudio.destination);
+      // Pembatas puncak (limiter) supaya suara tidak pecah di bagian keras.
+      const masterLimiter = ctxAudio.createDynamicsCompressor();
+      masterLimiter.threshold.value = -4;
+      masterLimiter.knee.value = 0;
+      masterLimiter.ratio.value = 20;
+      masterLimiter.attack.value = 0.002;
+      masterLimiter.release.value = 0.1;
+      const masterOut = ctxAudio.createGain();
+      masterOut.gain.value = 0.89;
+      masterComp.connect(masterLimiter);
+      masterLimiter.connect(masterOut);
+      masterOut.connect(outputTarget);
+      if (recordMode) masterOut.connect(ctxAudio.destination);
 
       // Voice Bus
       const voiceBus = ctxAudio.createGain();
@@ -2508,9 +2659,10 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       activeSources = [];
 
       const themeCfg = THEME_CONFIG[currentProject.theme] || THEME_CONFIG.tech;
-      const stopBGM = startProceduralBGM(ctxAudio, bgmDuckNode, themeCfg.bgmType);
-
       const startTime = ctxAudio.currentTime + 0.08;
+      const stopBGM = startProceduralBGM(ctxAudio, bgmDuckNode, {
+        suasana: currentProject.suasana, sensitif: currentProject.sensitif, tPunch: waktuPunchline(), t0: startTime
+      });
       let cursor = startTime;
       const sceneRanges = [];
 
