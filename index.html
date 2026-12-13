@@ -500,7 +500,7 @@
       </div>
 
       <div class="status-box" id="statusBox">
-        Pilih tema, suara narator, lalu masukkan topik atau klik Saran Ide Tren Live.
+        Pilih berita dari Berita Terkini atau ketik topik, periksa kolom Fakta, lalu tekan Racik.
       </div>
     </div>
 
@@ -534,7 +534,7 @@
         <div>
           <label for="themeSelect">🎭 Tema Konten</label>
           <select id="themeSelect">
-            <option value="auto">Otomatis (Deteksi AI)</option>
+            <option value="auto">Otomatis</option>
             <option value="satire">Komedi Satir & Sarkas</option>
             <option value="mystery">Misteri & Konspirasi</option>
             <option value="tech">Fakta Tekno & AI</option>
@@ -545,7 +545,7 @@
         <div>
           <label for="voiceSelect">🎙️ Suara Narator</label>
           <select id="voiceSelect">
-            <option value="auto">Otomatis (Sesuai Tema)</option>
+            <option value="auto">Otomatis</option>
             <option value="Puck">Puck (Satir / Energik)</option>
             <option value="Charon">Charon (Misteri / Berat)</option>
             <option value="Aoede">Aoede (Ceria / Ramah)</option>
@@ -592,11 +592,11 @@
     <div class="card">
       <details id="settingsDetails">
         <summary>
-          <span>⚙️ Pengaturan API, Cloudinary & Webhook Make.com</span>
+          <span>⚙️ Pengaturan API, Cloudinary &amp; Webhook</span>
           <span>▾</span>
         </summary>
         <div class="field-group">
-          <label for="apiKeyInput">Gemini API Key (Wajib untuk Naskah, Tren Live & Suara TTS)</label>
+          <label for="apiKeyInput">Gemini API Key (untuk naskah &amp; suara)</label>
           <input type="password" id="apiKeyInput" placeholder="AIzaSy..." />
         </div>
         <div class="grid-2">
@@ -610,8 +610,8 @@
           </div>
         </div>
         <div class="field-group">
-          <label for="webhookUrlInput">URL Webhook Make.com / n8n</label>
-          <input type="text" id="webhookUrlInput" placeholder="https://hook.eu1.make.com/..." />
+          <label for="webhookUrlInput">URL Webhook (Apps Script) — juga sumber berita</label>
+          <input type="text" id="webhookUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
         </div>
         <button type="button" class="btn-success" id="btnSaveSettings" style="width: 100%; margin-top: 10px;">
           💾 Simpan Pengaturan
@@ -621,7 +621,7 @@
 
     <!-- FOOTER VERSION & SYNC INFO -->
     <footer class="app-footer" id="footerVersion">
-      <strong>AI Agent Studio v7.0 beta</strong> • Kanvas 9:16 &amp; Audio Otomatis • <span id="swStatusText">Memeriksa sinkronisasi...</span>
+      <strong>AI Agent Studio v7.0 beta</strong> • Video 9:16 • <span id="swStatusText">Memeriksa sinkronisasi...</span>
     </footer>
   </div>
 
@@ -884,7 +884,7 @@
     }
 
     async function loadSavedState() {
-      ideaHeaderYear.textContent = `🔥 Ide Tren Live (${CURRENT_MONTH_NAME})`;
+      ideaHeaderYear.textContent = `📰 Berita Terkini (${CURRENT_MONTH_NAME})`;
       try {
         const s = JSON.parse(localStorage.getItem(LS_SETTINGS) || '{}');
         if (s.apiKey) apiKeyInput.value = s.apiKey;
@@ -1176,7 +1176,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       const topic = topicInput.value.trim();
       const apiKey = apiKeyInput.value.trim();
       if (!topic) {
-        setStatus('⚠️ Masukkan topik video terlebih dahulu atau pilih dari Saran Ide.', 'err');
+        setStatus('⚠️ Isi topik dulu, atau pilih dari Berita Terkini.', 'err');
         topicInput.focus();
         return;
       }
@@ -1775,6 +1775,9 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       ctx.restore();
     }
 
+    const SAFE_SHIFT_Y = 170;
+    const SUB_TOP = 880;
+
     function renderSceneFrame(sceneIdx, progress01) {
       if (!currentProject || !currentProject.scenes[sceneIdx]) return;
       const sc = currentProject.scenes[sceneIdx];
@@ -1789,18 +1792,49 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       const buf = sceneAudioBuffers[sceneIdx];
       const dur = (buf && buf.duration) || sc.dur || 3;
       if (sceneRt.length !== currentProject.scenes.length) sceneRt = window.ADEGAN.prepare(currentProject.scenes);
-      window.ADEGAN.draw(sc, sceneRt[sceneIdx], progress01 * dur, dur, performance.now() / 1000);
-      const scrim = ctx.createLinearGradient(0, 850, 0, 1010);
-      scrim.addColorStop(0, 'rgba(8, 12, 24, 0)');
-      scrim.addColorStop(1, 'rgba(8, 12, 24, 0.78)');
-      ctx.fillStyle = scrim;
-      ctx.fillRect(0, 850, 720, 160);
-      ctx.fillStyle = 'rgba(8, 12, 24, 0.78)';
-      ctx.fillRect(0, 1010, 720, 270);
+
+      // Adegan digeser ke atas supaya kaki tokoh dan subtitle berada di atas zona tombol platform.
+      ctx.clearRect(0, 0, 720, 1280);
       ctx.save();
-      ctx.scale(2 / 3, 2 / 3);
-      drawRefinedSubtitles(sc.narration, progress01, sceneIdx, THEME_CONFIG[currentProject.theme] || THEME_CONFIG.satire);
+      ctx.translate(0, -SAFE_SHIFT_Y);
+      window.ADEGAN.draw(sc, sceneRt[sceneIdx], progress01 * dur, dur, performance.now() / 1000);
       ctx.restore();
+
+      // Panel keterangan di bawah: opak di dasar kanvas, memudar ke atas.
+      ctx.fillStyle = '#080c18';
+      ctx.fillRect(0, 1160, 720, 120);
+      const scrim = ctx.createLinearGradient(0, SUB_TOP - 70, 0, SUB_TOP - 6);
+      scrim.addColorStop(0, 'rgba(8, 12, 24, 0)');
+      scrim.addColorStop(1, 'rgba(8, 12, 24, 0.9)');
+      ctx.fillStyle = scrim;
+      ctx.fillRect(0, SUB_TOP - 70, 720, 64);
+      ctx.fillStyle = 'rgba(8, 12, 24, 0.9)';
+      ctx.fillRect(0, SUB_TOP - 6, 720, 1280 - SUB_TOP + 6);
+
+      drawSentenceSubtitle(sc.narration, progress01, sceneIdx, THEME_CONFIG[currentProject.theme] || THEME_CONFIG.satire);
+    }
+
+    // Subtitle tampil satu kalimat sekali (maks 3 baris), di antara 69% dan 77% tinggi layar.
+    function drawSentenceSubtitle(text, progress, sceneIdx, themeCfg) {
+      const sentences = String(text || '').split(/(?<=[.!?…])\s+/).map((x) => x.trim()).filter(Boolean);
+      if (!sentences.length) return;
+      const weigh = (str) => str.split(/\s+/).filter(Boolean).reduce((sum, w) => {
+        let x = Math.max(3, w.replace(/[^a-zA-Z0-9]/g, '').length);
+        if (/[,;:]$/.test(w)) x += 4.5;
+        if (/[.!?—…]+$/.test(w)) x += 7.5;
+        return sum + x;
+      }, 0);
+      const ws = sentences.map(weigh);
+      const total = ws.reduce((a, b) => a + b, 0) || 1;
+      const target = Math.min(0.9999, Math.max(0, progress)) * total;
+      let acc = 0;
+      let idx = sentences.length - 1;
+      let local = 1;
+      for (let i = 0; i < sentences.length; i++) {
+        if (target < acc + ws[i]) { idx = i; local = (target - acc) / ws[i]; break; }
+        acc += ws[i];
+      }
+      drawRefinedSubtitles(sentences[idx], local, sceneIdx + idx, themeCfg, { cx: 360, startY: SUB_TOP + 26, fontPx: 34, lineH: 46, maxChars: 26 });
     }
 
     function drawIdleScreenLegacy() {
@@ -2074,7 +2108,8 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
     }
 
     // Restored Full-Sentence Subtitles with Punctuation-Weighted TTS Sync
-    function drawRefinedSubtitles(text, progress, sceneIdx, themeCfg) {
+    function drawRefinedSubtitles(text, progress, sceneIdx, themeCfg, opts) {
+      const O = opts || {};
       const words = text.split(/\s+/).filter(Boolean);
       if (words.length === 0) return;
 
@@ -2106,7 +2141,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       let currentLen = 0;
 
       words.forEach((w) => {
-        if (currentLen + w.length > 28 && currentLine.length > 0) {
+        if (currentLen + w.length > (O.maxChars || 28) && currentLine.length > 0) {
           lines.push(currentLine);
           currentLine = [w];
           currentLen = w.length;
@@ -2118,19 +2153,22 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       if (currentLine.length > 0) lines.push(currentLine);
 
       let globalCounter = 0;
-      const startY = 1445 - (lines.length - 1) * 34;
+      const startY = O.startY !== undefined ? O.startY : 1445 - (lines.length - 1) * 34;
+      const FONT = O.fontPx || 34;
+      const LINE_H = O.lineH || 64;
+      const CX = O.cx || 540;
 
       ctx.save();
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
 
       lines.forEach((lineWords, lineIdx) => {
-        ctx.font = '700 34px sans-serif';
-        const spacing = 14;
+        ctx.font = `700 ${FONT}px sans-serif`;
+        const spacing = Math.round(FONT * 0.41);
         const wordWidths = lineWords.map((w) => ctx.measureText(w).width);
         const totalLineW = wordWidths.reduce((a, b) => a + b, 0) + Math.max(0, lineWords.length - 1) * spacing;
-        let cursorX = 540 - totalLineW / 2;
-        const y = startY + lineIdx * 64;
+        let cursorX = CX - totalLineW / 2;
+        const y = startY + lineIdx * LINE_H;
 
         lineWords.forEach((word, wIdx) => {
           const wWidth = wordWidths[wIdx];
@@ -2156,7 +2194,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 
             if (mode === 'highlight') {
               ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
-              roundRect(ctx, -wWidth / 2 - 7, -21, wWidth + 14, 42, 10);
+              roundRect(ctx, -wWidth / 2 - 7, -FONT * 0.62, wWidth + 14, FONT * 1.24, 10);
               ctx.fill();
               ctx.fillStyle = '#7dd3fc';
             } else if (mode === 'punchy') {
@@ -2165,11 +2203,11 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
               ctx.fillStyle = '#ffffff';
             }
 
-            ctx.font = '800 34px sans-serif';
+            ctx.font = `800 ${FONT}px sans-serif`;
             ctx.textAlign = 'center';
             ctx.fillText(word, 0, 1);
           } else {
-            ctx.font = '700 34px sans-serif';
+            ctx.font = `700 ${FONT}px sans-serif`;
             ctx.textAlign = 'left';
             ctx.fillStyle = isPast ? 'rgba(241, 245, 249, 0.88)' : 'rgba(203, 213, 225, 0.62)';
             ctx.fillText(word, cursorX, y);
@@ -2543,7 +2581,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
             throw new Error(cloudData.error?.message || 'Upload Cloudinary gagal');
           }
 
-          setStatus('🚀 Mengirim JSON ke Webhook Make.com...');
+          setStatus('🚀 Mengirim data ke Webhook...');
           const payload = {
             videoUrl: cloudData.secure_url,
             filename: fileName,
@@ -2568,7 +2606,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
             throw new Error(`Webhook HTTP ${hookRes.status}`);
           }
 
-          setStatus(`✅ Sukses! Video (${sizeMb} MB) terunggah ke Cloudinary & JSON terkirim ke Make.com!`, 'ok');
+          setStatus(`✅ Sukses! Video (${sizeMb} MB) terunggah ke Cloudinary & data terkirim ke Webhook!`, 'ok');
         } catch (err) {
           setStatus(`❌ Gagal Auto-Post: ${err.message}`, 'err');
         }

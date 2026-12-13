@@ -27,14 +27,15 @@
 
   const CONFIG = {
     minKalimat: 6,
-    maxKalimat: 13,
-    targetKalimat: '8 sampai 12',
-    maxKataPerKalimat: 16,
+    maxKalimat: 10,
+    targetKalimat: '8 sampai 9',
+    maxKataPerKalimat: 14,
     kataPerDetik: 2.7,
     maxCast: 2,
     maxProps: 2,
-    minBeats: 3,
-    maxBeats: 9,
+    minBeats: 4,
+    maxBeats: 12,
+    maxKalimatPerAdegan: 2,
     maxKataBalon: 8,
     modelCerita: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash'],
     modelSutradara: ['gemini-3.5-flash-lite']
@@ -93,9 +94,9 @@
       'GAYA: ironi dengan sudut pandang terbalik. Saat semua orang menyalahkan satu pihak besar, narator justru pura-pura mendukung atau bersyukur atas kejadiannya, dengan nada datar dan percaya diri. Tiap "alasan" terdengar masuk akal tetapi sebenarnya menyindir cara orang banyak bereaksi (menyalahkan pihak lain, lupa pada keputusan sendiri, ikut-ikutan).',
       'Narator tidak pernah mengaku sedang menyindir dan tetap serius sampai akhir.',
       '',
-      `TULIS ${CONFIG.targetKalimat} kalimat pendek (maksimal 14 kata per kalimat) dengan struktur:`,
+      `TULIS ${CONFIG.targetKalimat} kalimat pendek (maksimal 12 kata per kalimat) dengan struktur:`,
       '1. Hook (1-2 kalimat): pernyataan terbalik yang mengejutkan. Jangan buka dengan "Halo", "Hari ini", atau "Pernah nggak sih".',
-      '2. Alasan pura-pura (4-6 kalimat): tiap alasan lebih absurd dari sebelumnya; sindiran menunjuk kebiasaan orang banyak, bukan orang tertentu. Pakai aturan tiga: dua hal wajar, hal ketiga absurd.',
+      '2. Alasan pura-pura (4-5 kalimat): tiap alasan lebih absurd dari sebelumnya; sindiran menunjuk kebiasaan orang banyak, bukan orang tertentu. Pakai aturan tiga: dua hal wajar, hal ketiga absurd.',
       '3. Punchline (1 kalimat): pembalikan yang membuat orang tertohok, bukan ringkasan.',
       '4. Penutup (1 kalimat): pertanyaan singkat yang memancing komentar.',
       '',
@@ -126,7 +127,7 @@
       'Waktu: pagi, sore, malam    Cuaca: cerah, hujan    Kamera: dekat, sedang, lebar',
       '',
       'ATURAN:',
-      '- 5 sampai 7 adegan. Satu adegan memuat 1-2 kalimat naskah, disalin PERSIS tanpa diubah ke "narration", urut dari atas ke bawah, tidak ada kalimat yang terlewat.',
+      '- 6 sampai 8 adegan. Satu adegan memuat 1 atau 2 kalimat naskah (tidak boleh lebih dari 2), disalin PERSIS tanpa diubah ke "narration", urut dari atas ke bawah, tidak ada kalimat yang terlewat.',
       '- 1 sampai 2 tokoh per adegan; pilih tokoh dan pose yang cocok dengan isi kalimat (pose menunjuk bila menyebut sesuatu, gunting_pita bila soal peresmian, angkat_hp bila soal live atau viral, berteriak bila soal protes, pegang_kepala bila bingung).',
       '- 0 sampai 2 benda per adegan yang relevan dengan kalimat.',
       '- Adegan pertama adalah hook visual: tunjukkan benda atau situasi paling absurd. Ganti latar dan tokoh antar adegan.',
@@ -201,7 +202,7 @@
     const estDetik = Math.round((totalKata / c.kataPerDetik) * 10) / 10;
 
     if (n < c.minKalimat) errors.push(`Terlalu sedikit kalimat (${n}, minimal ${c.minKalimat}).`);
-    if (n > c.maxKalimat) errors.push(`Terlalu banyak kalimat (${n}, maksimal ${c.maxKalimat}); video akan lebih dari 40 detik.`);
+    if (n > c.maxKalimat) errors.push(`Terlalu banyak kalimat (${n}, maksimal ${c.maxKalimat}); video akan lebih dari 35 detik.`);
 
     const faktaAngka = new Set(angkaDalam(fakta));
     lines.forEach((l, i) => {
@@ -265,14 +266,18 @@
     return Math.max(2.4, Math.round((words(narr).length / CONFIG.kataPerDetik + 0.4) * 10) / 10);
   }
 
+  function splitKalimat(t) {
+    return String(t || '').split(/(?<=[.!?…])\s+/).map((x) => x.trim()).filter(Boolean);
+  }
+
   function validateBeats(raw, lines, opt) {
     const v = (opt && opt.vocab) || vocab();
     const butuh = [];
     const perbaikan = [];
     let src = Array.isArray(raw) ? raw.filter((b) => b && typeof b === 'object') : [];
 
-    if (src.length < CONFIG.minBeats || src.length > CONFIG.maxBeats) {
-      return { beats: null, butuhAset: butuh, perbaikan: [`Jumlah adegan ${src.length} di luar ${CONFIG.minBeats}-${CONFIG.maxBeats}.`] };
+    if (src.length < 1 || src.length > CONFIG.maxBeats * 2) {
+      return { beats: null, butuhAset: butuh, perbaikan: [`Jumlah adegan ${src.length} tidak wajar.`] };
     }
 
     // narasi harus memuat semua kalimat naskah, urut
@@ -289,6 +294,24 @@
         src = keep.map((i) => src[i]);
         narrs = keep.map((i) => narrs[i]);
       }
+    }
+
+    // satu adegan maksimal 2 kalimat: pecah yang lebih panjang
+    const src2 = [];
+    const narr2 = [];
+    src.forEach((b, i) => {
+      const ks = splitKalimat(narrs[i]);
+      if (ks.length <= CONFIG.maxKalimatPerAdegan) { src2.push(b); narr2.push(narrs[i]); return; }
+      perbaikan.push(`Adegan ${i + 1}: dipecah (maksimal ${CONFIG.maxKalimatPerAdegan} kalimat per adegan).`);
+      for (let k = 0; k < ks.length; k += CONFIG.maxKalimatPerAdegan) {
+        src2.push(k === 0 ? b : Object.assign({}, b, { teks_balon: '', cameoText: '' }));
+        narr2.push(ks.slice(k, k + CONFIG.maxKalimatPerAdegan).join(' '));
+      }
+    });
+    src = src2;
+    narrs = narr2;
+    if (src.length < CONFIG.minBeats || src.length > CONFIG.maxBeats) {
+      return { beats: null, butuhAset: butuh, perbaikan: [...perbaikan, `Jumlah adegan ${src.length} di luar ${CONFIG.minBeats}-${CONFIG.maxBeats}.`] };
     }
 
     const beats = src.map((b, idx) => {
@@ -382,7 +405,7 @@
     const kost = ['demonstran', 'ibu_ibu', 'warga_santai', 'ojol', 'pejabat_berjas', 'kakek'].filter((k) => v.kostum.includes(k));
     const pasanganPose = ['menunjuk', 'bereaksi', 'bicara', 'kaget_mundur', 'silang_tangan', 'pegang_kepala'];
     const expr = ['kaget', 'marah', 'senang', 'sedih', 'netral'];
-    const per = lines.length > 8 ? 2 : (lines.length > 5 ? 2 : 1);
+    const per = lines.length > 9 ? 2 : 1;
     const groups = [];
     for (let i = 0; i < lines.length; i += per) groups.push(lines.slice(i, i + per));
     const raw = groups.map((g, i) => {
@@ -592,6 +615,6 @@
     VERSION, PROMPT_VERSION, ERR, CONFIG, vocab,
     buildStoryPrompt, buildDirectorPrompt,
     parseStory, checkStory, parseJsonLoose, validateBeats, fallbackBeats,
-    bersihkanCaption, callGemini, buatNaskah, adegankanNaskah, rateScript, contohLucu, loadRatings, hitungPanggilan, memStore
+    bersihkanCaption, splitKalimat, callGemini, buatNaskah, adegankanNaskah, rateScript, contohLucu, loadRatings, hitungPanggilan, memStore
   };
 });
