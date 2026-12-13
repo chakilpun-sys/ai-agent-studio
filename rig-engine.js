@@ -83,7 +83,7 @@
 
       const autoShiftX = countInSlot * (anchorKey === 'pinggir_kanan' ? -45 : 45);
       const x = (typeof item === 'object' && typeof item.x === 'number') ? item.x : (basePt.x + autoShiftX);
-      const y = (typeof item === 'object' && typeof item.y === 'number') ? item.y : basePt.y;
+      const y = (typeof item === 'object' && typeof item.y === 'number') ? item.y : (basePt.y - (anchorKey === 'dinding_atas' ? 60 : 0));
 
       if (meta.blocksFeet) {
         if (x < 250) leftOccupied = true;
@@ -339,6 +339,126 @@
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+    } else if (id === 'tv_berita') {
+      ctx.fillStyle = '#8B5A3C';
+      ctx.fillRect(-50, -58, 100, 58);
+      ctx.strokeRect(-50, -58, 100, 58);
+      ctx.fillStyle = '#1F2937';
+      ctx.fillRect(-62, -168, 124, 100);
+      ctx.strokeRect(-62, -168, 124, 100);
+      ctx.fillStyle = '#3A7BD5';
+      ctx.fillRect(-54, -160, 108, 84);
+      ctx.fillStyle = '#D64545';
+      ctx.fillRect(-54, -102, 108, 22);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('BERITA', 0, -86);
+      ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.08 + Math.abs(Math.sin(nowSec * 7)) * 0.16) + ')';
+      ctx.fillRect(-54, -160, 108, 58);
+    } else if (id === 'ember_galon') {
+      ctx.fillStyle = 'rgba(147, 197, 253, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(-72, -104, 52, 96, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#3A7BD5';
+      ctx.fillRect(-68, -50, 44, 38);
+      ctx.fillStyle = '#3A7BD5';
+      ctx.fillRect(-60, -124, 28, 20);
+      ctx.strokeRect(-60, -124, 28, 20);
+      ctx.fillStyle = '#D64545';
+      ctx.beginPath();
+      ctx.moveTo(8, -62);
+      ctx.lineTo(62, -62);
+      ctx.lineTo(55, -3);
+      ctx.lineTo(15, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(35, -62, 27, Math.PI, 0);
+      ctx.stroke();
+    } else if (id === 'tabung_gas') {
+      ctx.fillStyle = '#4CAF50';
+      ctx.beginPath();
+      ctx.roundRect(-27, -94, 54, 94, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#9CA3AF';
+      ctx.fillRect(-10, -114, 20, 22);
+      ctx.strokeRect(-10, -114, 20, 22);
+      ctx.beginPath();
+      ctx.arc(0, -124, 12, Math.PI, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('GAS', 0, -42);
+    } else if (id === 'layar_harga_merah') {
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(-115, -70, 230, 140);
+      ctx.strokeRect(-115, -70, 230, 140);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+      ctx.lineWidth = 2;
+      [-30, 5, 40].forEach((gy) => { ctx.beginPath(); ctx.moveTo(-100, gy); ctx.lineTo(100, gy); ctx.stroke(); });
+      ctx.strokeStyle = '#EF4444';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(-98, -36);
+      ctx.lineTo(-62, -22);
+      ctx.lineTo(-34, -30);
+      ctx.lineTo(0, 8);
+      ctx.lineTo(30, 0);
+      ctx.lineTo(62, 38);
+      ctx.lineTo(92, 52);
+      ctx.stroke();
+      ctx.fillStyle = '#EF4444';
+      ctx.beginPath();
+      ctx.arc(92, 52, 6 + Math.abs(Math.sin(nowSec * 6)) * 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('HARGA', -100, -48);
+    } else if (id === 'komentar_netizen') {
+      const kata = ['wkwk', 'parah', 'gila', 'kok bisa?'];
+      for (let i = 0; i < 3; i++) {
+        const ph = (nowSec * 0.45 + i / 3) % 1;
+        const by = 70 - ph * 190;
+        const bx = [-70, 15, 85][i];
+        ctx.save();
+        ctx.globalAlpha = Math.sin(Math.PI * ph);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.roundRect(bx - 48, by - 17, 96, 34, 15);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#2B1E1A';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(kata[(i + Math.floor(nowSec * 0.45 + i / 3)) % kata.length], bx, by + 5);
+        ctx.restore();
+      }
+    } else if (id === 'jam_dinding') {
+      ctx.fillStyle = '#FFF3D6';
+      ctx.beginPath();
+      ctx.arc(0, 0, 52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      for (let t = 0; t < 12; t++) {
+        const a = (t / 12) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.sin(a) * 42, -Math.cos(a) * 42);
+        ctx.lineTo(Math.sin(a) * 48, -Math.cos(a) * 48);
+        ctx.stroke();
+      }
+      const am = nowSec * 2.4;
+      const ah = nowSec * 0.2;
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.sin(am) * 38, -Math.cos(am) * 38); ctx.stroke();
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.sin(ah) * 24, -Math.cos(ah) * 24); ctx.stroke();
     } else {
       ctx.fillStyle = '#8B5A3C';
       ctx.fillRect(-95, -62, 190, 62);
@@ -472,6 +592,23 @@
       ctx.fill();
     }
 
+    if (costume.lanyard) {
+      ctx.save();
+      ctx.strokeStyle = '#3A7BD5';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-14, -102);
+      ctx.lineTo(0, -48);
+      ctx.lineTo(14, -102);
+      ctx.stroke();
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 3;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(-10, -50, 20, 26);
+      ctx.strokeRect(-10, -50, 20, 26);
+      ctx.restore();
+    }
+
     drawArticulatedArm(
       ctx,
       28,
@@ -516,6 +653,27 @@
       ctx.stroke();
       ctx.strokeStyle = strokeCol;
       ctx.lineWidth = strokeW || 4;
+    } else if (costume.topi === 'tudung_hoodie') {
+      ctx.strokeStyle = costume.baju;
+      ctx.lineWidth = 13;
+      ctx.beginPath();
+      ctx.arc(0, 0, 45, Math.PI * 0.82, Math.PI * 2.18);
+      ctx.stroke();
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = strokeW || 4;
+    } else if (costume.topi === 'caping') {
+      ctx.fillStyle = '#E6C27A';
+      ctx.beginPath();
+      ctx.ellipse(0, -30, 58, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-33, -30);
+      ctx.lineTo(0, -76);
+      ctx.lineTo(33, -30);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     } else if (costume.topi === 'ikat_kepala') {
       ctx.fillStyle = '#D64545';
       ctx.fillRect(-41, -24, 82, 13);
@@ -595,7 +753,7 @@
     const scale = dialogue.popScale || 1;
 
     const bx = Tween.clamp(actor.x, 225, 430);
-    const by = 520;
+    const by = 585;
 
     ctx.save();
     ctx.translate(bx, by);
@@ -661,9 +819,11 @@
 
       const safePanX = Tween.clamp(cam.panX || 0, -110, 110);
       const safePanY = Tween.clamp(cam.panY || 0, -80, 80);
-      ctx.translate(w / 2 + safePanX, h / 2 + safePanY);
+      // Pivot zoom di y=900 (dekat kaki tokoh) supaya kaki tidak turun ke zona subtitle saat zoom.
+      const pivotY = 900;
+      ctx.translate(w / 2 + safePanX, pivotY + safePanY);
       ctx.scale(cam.zoom || 1, cam.zoom || 1);
-      ctx.translate(-w / 2, -h / 2);
+      ctx.translate(-w / 2, -pivotY);
 
       if (window.LIB_BACKGROUNDS) {
         window.LIB_BACKGROUNDS.drawBackground(ctx, bgId, opts.timeOfDay || 'pagi', opts.weather || 'cerah', nowSec, w, h);

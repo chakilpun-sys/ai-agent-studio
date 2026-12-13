@@ -72,6 +72,39 @@
       dasi: null,
       celana: '#2B1E1A',
       topi: 'peci'
+    },
+    netizen_hoodie: {
+      nama: 'Netizen Berhoodie',
+      baju: '#6B7280',
+      dalam: '#E5E7EB',
+      dasi: null,
+      celana: '#1F2937',
+      topi: 'tudung_hoodie'
+    },
+    pedagang: {
+      nama: 'Pedagang',
+      baju: '#F2994A',
+      dalam: '#FFF3D6',
+      dasi: null,
+      celana: '#4B3621',
+      topi: 'caping'
+    },
+    karyawan_kantor: {
+      nama: 'Karyawan Kantor',
+      baju: '#E5E7EB',
+      dalam: '#FFFFFF',
+      dasi: '#1E3A8A',
+      celana: '#1F2937',
+      topi: null,
+      lanyard: true
+    },
+    pelajar: {
+      nama: 'Pelajar',
+      baju: '#FFFFFF',
+      dalam: '#FFFFFF',
+      dasi: '#D64545',
+      celana: '#B91C1C',
+      topi: null
     }
   };
 
@@ -115,7 +148,13 @@
     tiang_listrik: { nama: 'Tiang Kabel Semrawut', anchor: 'pinggir_kiri', blocksFeet: true },
     kerucut_jalan: { nama: 'Kerucut Pembatas Jalan', anchor: 'pinggir_kanan', blocksFeet: true },
     hp: { nama: 'HP Live Streaming', anchor: 'meja_depan', blocksFeet: false },
-    megafon: { nama: 'Megafon Orasi', anchor: 'meja_depan', blocksFeet: false }
+    megafon: { nama: 'Megafon Orasi', anchor: 'meja_depan', blocksFeet: false },
+    tv_berita: { nama: 'Televisi Berita', anchor: 'pinggir_kanan', blocksFeet: true },
+    ember_galon: { nama: 'Ember & Galon', anchor: 'pinggir_kiri', blocksFeet: true },
+    tabung_gas: { nama: 'Tabung Gas', anchor: 'pinggir_kanan', blocksFeet: true },
+    layar_harga_merah: { nama: 'Layar Harga Merah', anchor: 'dinding_atas', blocksFeet: false },
+    komentar_netizen: { nama: 'Komentar Netizen', anchor: 'dinding_atas', blocksFeet: false },
+    jam_dinding: { nama: 'Jam Dinding', anchor: 'dinding_atas', blocksFeet: false }
   };
 
   window.LIB_ASSETS = {

@@ -118,10 +118,182 @@
         pinggir_kanan: { x: 555, y: 940 },
         meja_depan: { x: 360, y: 950 }
       }
+    },
+    ruang_tamu: {
+      id: 'ruang_tamu',
+      nama: 'Ruang Tamu Rumah',
+      tipe: 'indoor',
+      groundY: 940,
+      anchors: {
+        dinding_atas: { x: 360, y: 470 },
+        lantai_tengah: { x: 360, y: 940 },
+        pita_tengah: { x: 360, y: 940 },
+        pinggir_kiri: { x: 155, y: 940 },
+        pinggir_kanan: { x: 555, y: 940 },
+        meja_depan: { x: 360, y: 945 }
+      }
+    },
+    dapur: {
+      id: 'dapur',
+      nama: 'Dapur Rumah',
+      tipe: 'indoor',
+      groundY: 940,
+      anchors: {
+        dinding_atas: { x: 360, y: 470 },
+        lantai_tengah: { x: 360, y: 940 },
+        pita_tengah: { x: 360, y: 940 },
+        pinggir_kiri: { x: 155, y: 940 },
+        pinggir_kanan: { x: 555, y: 940 },
+        meja_depan: { x: 360, y: 945 }
+      }
+    },
+    loket_bank: {
+      id: 'loket_bank',
+      nama: 'Loket Layanan Nasabah',
+      tipe: 'indoor',
+      groundY: 940,
+      anchors: {
+        dinding_atas: { x: 360, y: 470 },
+        lantai_tengah: { x: 360, y: 940 },
+        pita_tengah: { x: 360, y: 940 },
+        pinggir_kiri: { x: 155, y: 940 },
+        pinggir_kanan: { x: 555, y: 940 },
+        meja_depan: { x: 360, y: 945 }
+      }
+    },
+    spbu: {
+      id: 'spbu',
+      nama: 'Pom Bensin',
+      tipe: 'outdoor',
+      groundY: 940,
+      anchors: {
+        dinding_atas: { x: 360, y: 500 },
+        lantai_tengah: { x: 360, y: 1030 },
+        pita_tengah: { x: 360, y: 940 },
+        pinggir_kiri: { x: 155, y: 940 },
+        pinggir_kanan: { x: 555, y: 940 },
+        meja_depan: { x: 360, y: 950 }
+      }
+    },
+    sekolah: {
+      id: 'sekolah',
+      nama: 'Halaman Sekolah',
+      tipe: 'outdoor',
+      groundY: 940,
+      anchors: {
+        dinding_atas: { x: 360, y: 500 },
+        lantai_tengah: { x: 360, y: 1030 },
+        pita_tengah: { x: 360, y: 940 },
+        pinggir_kiri: { x: 155, y: 940 },
+        pinggir_kanan: { x: 555, y: 940 },
+        meja_depan: { x: 360, y: 950 }
+      }
     }
   };
 
   const staticCache = new Map();
+
+  // Latar dalam ruangan tambahan (digambar sekali lalu di-cache).
+  const EXTRA_BG = {
+    ruang_tamu: function (c, s, ox, oy, ow, oh) {
+      c.fillStyle = '#F6E7CB'; c.fillRect(ox, oy, ow, 915 - oy);
+      c.fillStyle = '#E6CFA6'; c.fillRect(ox, 700, ow, 215);
+      c.fillStyle = s; c.fillRect(ox, 696, ow, 6);
+      c.fillStyle = '#CBE4F9'; c.fillRect(70, 230, 190, 250); c.strokeRect(70, 230, 190, 250);
+      c.beginPath(); c.moveTo(165, 230); c.lineTo(165, 480); c.moveTo(70, 355); c.lineTo(260, 355); c.stroke();
+      c.fillStyle = '#D64545';
+      c.fillRect(40, 215, 50, 290); c.strokeRect(40, 215, 50, 290);
+      c.fillRect(240, 215, 50, 290); c.strokeRect(240, 215, 50, 290);
+      c.fillStyle = '#FFF3D6'; c.fillRect(335, 250, 90, 110); c.strokeRect(335, 250, 90, 110);
+      c.fillStyle = '#4CAF50'; c.fillRect(347, 262, 66, 50);
+      c.fillStyle = '#8B5A3C'; c.fillRect(470, 420, 215, 495); c.strokeRect(470, 420, 215, 495);
+      ['#D64545', '#F2C14E', '#3A7BD5', '#4CAF50', '#FFF3D6'].forEach(function (col, r) {
+        c.fillStyle = '#6E452C'; c.fillRect(480, 480 + r * 90, 195, 8);
+        for (let b = 0; b < 6; b++) {
+          c.fillStyle = [col, '#FFF3D6', '#3A7BD5'][(b + r) % 3];
+          c.fillRect(486 + b * 31, 438 + r * 90 + (b % 2) * 6, 24, 42 - (b % 2) * 6);
+        }
+      });
+      c.fillStyle = '#B58B63'; c.fillRect(ox, 915, ow, oh - 915);
+      c.fillStyle = s; c.fillRect(ox, 912, ow, 5);
+      c.fillStyle = '#D64545'; c.beginPath(); c.ellipse(360, 1060, 270, 52, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    },
+    dapur: function (c, s, ox, oy, ow, oh) {
+      c.fillStyle = '#FDF1E3'; c.fillRect(ox, oy, ow, 915 - oy);
+      c.lineWidth = 2;
+      for (let y = 480; y < 915; y += 55) {
+        for (let x = -250; x < 980; x += 55) {
+          c.fillStyle = ((Math.floor(x / 55) + Math.floor(y / 55)) % 2 === 0) ? '#FFFFFF' : '#DBEAFE';
+          c.fillRect(x, y, 55, 55); c.strokeRect(x, y, 55, 55);
+        }
+      }
+      c.lineWidth = 4;
+      c.fillStyle = '#A0674B';
+      c.fillRect(30, 215, 300, 175); c.strokeRect(30, 215, 300, 175);
+      c.fillRect(390, 215, 300, 175); c.strokeRect(390, 215, 300, 175);
+      c.beginPath(); c.moveTo(180, 215); c.lineTo(180, 390); c.moveTo(540, 215); c.lineTo(540, 390); c.stroke();
+      c.fillStyle = '#8B5A3C'; c.fillRect(ox, 735, ow, 180); c.strokeRect(ox, 735, ow, 180);
+      c.fillStyle = '#E5E7EB'; c.fillRect(ox, 712, ow, 28); c.strokeRect(ox, 712, ow, 28);
+      c.fillStyle = '#94A3B8'; c.fillRect(50, 690, 150, 24); c.strokeRect(50, 690, 150, 24);
+      c.strokeStyle = '#64748B'; c.lineWidth = 10; c.beginPath(); c.moveTo(125, 692); c.lineTo(125, 630); c.lineTo(160, 630); c.lineTo(160, 656); c.stroke();
+      c.strokeStyle = s; c.lineWidth = 4;
+      c.fillStyle = '#374151'; c.fillRect(470, 690, 170, 24); c.strokeRect(470, 690, 170, 24);
+      c.fillStyle = '#9CA3AF'; c.fillRect(505, 625, 100, 65); c.strokeRect(505, 625, 100, 65);
+      c.fillStyle = '#6B7280'; c.fillRect(495, 612, 120, 16); c.strokeRect(495, 612, 120, 16);
+      c.fillStyle = '#CBD5E1'; c.fillRect(ox, 915, ow, oh - 915);
+      c.fillStyle = s; c.fillRect(ox, 912, ow, 5);
+    },
+    loket_bank: function (c, s, ox, oy, ow, oh) {
+      c.fillStyle = '#E3EEFB'; c.fillRect(ox, oy, ow, 915 - oy);
+      c.fillStyle = '#1E3A8A'; c.fillRect(120, 215, 480, 88); c.strokeRect(120, 215, 480, 88);
+      c.fillStyle = '#FFFFFF'; c.font = 'bold 34px sans-serif'; c.textAlign = 'center';
+      c.fillText('LAYANAN NASABAH', 360, 272); c.textAlign = 'left';
+      c.fillStyle = 'rgba(203, 228, 249, 0.7)';
+      c.fillRect(70, 450, 210, 315); c.strokeRect(70, 450, 210, 315);
+      c.fillRect(440, 450, 210, 315); c.strokeRect(440, 450, 210, 315);
+      c.fillStyle = '#111827'; c.fillRect(300, 340, 120, 70); c.strokeRect(300, 340, 120, 70);
+      c.fillStyle = '#F2C14E'; c.font = 'bold 40px sans-serif'; c.textAlign = 'center'; c.fillText('087', 360, 392); c.textAlign = 'left';
+      c.fillStyle = '#8B5A3C'; c.fillRect(ox, 790, ow, 125); c.strokeRect(ox, 790, ow, 125);
+      c.fillStyle = '#F3F4F6'; c.fillRect(ox, 765, ow, 28); c.strokeRect(ox, 765, ow, 28);
+      c.fillStyle = '#94A3B8'; c.fillRect(ox, 915, ow, oh - 915);
+      c.fillStyle = s; c.fillRect(ox, 912, ow, 5);
+    }
+  };
+
+  // Latar luar ruangan tambahan (di atas langit dan sebelum trotoar bersama).
+  const EXTRA_OUTDOOR = {
+    spbu: function (c, s) {
+      c.fillStyle = '#D64545'; c.fillRect(-260, 250, 1240, 70); c.strokeRect(-260, 250, 1240, 70);
+      c.fillStyle = '#FFFFFF'; c.fillRect(-260, 320, 1240, 22); c.strokeRect(-260, 320, 1240, 22);
+      c.fillStyle = '#CBD5E1';
+      c.fillRect(100, 342, 36, 573); c.strokeRect(100, 342, 36, 573);
+      c.fillRect(584, 342, 36, 573); c.strokeRect(584, 342, 36, 573);
+      [165, 465].forEach(function (px) {
+        c.fillStyle = '#D64545'; c.fillRect(px, 600, 90, 315); c.strokeRect(px, 600, 90, 315);
+        c.fillStyle = '#2B1E1A'; c.fillRect(px + 12, 620, 66, 50);
+        c.fillStyle = '#4CAF50'; c.fillRect(px + 18, 632, 54, 10);
+        c.strokeStyle = '#2B1E1A'; c.lineWidth = 6; c.beginPath(); c.moveTo(px + 90, 700); c.quadraticCurveTo(px + 125, 760, px + 100, 840); c.stroke();
+        c.lineWidth = 4;
+      });
+      c.fillStyle = '#2B1E1A'; c.fillRect(250, 385, 220, 125); c.strokeRect(250, 385, 220, 125);
+      c.fillStyle = '#F2C14E'; c.font = 'bold 28px sans-serif'; c.textAlign = 'center'; c.fillText('HARGA BBM', 360, 425); c.textAlign = 'left';
+      c.fillRect(272, 445, 176, 12); c.fillRect(272, 468, 176, 12);
+    },
+    sekolah: function (c, s) {
+      c.fillStyle = '#FDE8C8'; c.fillRect(50, 470, 620, 445); c.strokeRect(50, 470, 620, 445);
+      c.fillStyle = '#B45309'; c.fillRect(30, 428, 660, 52); c.strokeRect(30, 428, 660, 52);
+      c.fillStyle = '#CBE4F9';
+      [[85, 560], [225, 560], [450, 560], [590, 560], [85, 720], [225, 720], [450, 720], [590, 720]].forEach(function (p) {
+        c.fillRect(p[0], p[1], 90, 110); c.strokeRect(p[0], p[1], 90, 110);
+      });
+      c.fillStyle = '#8B5A3C'; c.fillRect(310, 700, 100, 215); c.strokeRect(310, 700, 100, 215);
+      c.fillStyle = '#1E3A8A'; c.fillRect(250, 492, 220, 46); c.strokeRect(250, 492, 220, 46);
+      c.fillStyle = '#FFFFFF'; c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.fillText('SEKOLAH', 360, 525); c.textAlign = 'left';
+      c.fillStyle = '#9CA3AF'; c.fillRect(688, 300, 10, 615); c.strokeRect(688, 300, 10, 615);
+      c.fillStyle = '#D64545'; c.fillRect(698, 310, 70, 28); c.strokeRect(698, 310, 70, 28);
+      c.fillStyle = '#FFFFFF'; c.fillRect(698, 338, 70, 28); c.strokeRect(698, 338, 70, 28);
+    }
+  };
 
   function drawStaticBackdrop(ctx, bgId, timeOfDay, weather, w, h) {
     const cfg = window.NICHE_CONFIG || {
@@ -148,7 +320,9 @@
     ctx.lineWidth = 4;
     ctx.strokeStyle = strokeCol;
 
-    if (id === 'ruang_rapat' || id === 'kantor_kelurahan' || id === 'studio_berita') {
+    if (EXTRA_BG[id]) {
+      EXTRA_BG[id](ctx, strokeCol, ox, oy, ow, oh);
+    } else if (id === 'ruang_rapat' || id === 'kantor_kelurahan' || id === 'studio_berita') {
       const wallCol = id === 'ruang_rapat' ? '#EFE6D5' : (id === 'kantor_kelurahan' ? '#DBEAFE' : '#263244');
       const wainscotCol = id === 'ruang_rapat' ? '#D2BFA3' : (id === 'kantor_kelurahan' ? '#93C5FD' : '#18202C');
       const floorCol = id === 'ruang_rapat' ? '#8B5A3C' : (id === 'kantor_kelurahan' ? '#64748B' : '#334155');
@@ -240,6 +414,8 @@
           ctx.fillRect(px, 470, 26, 445);
           ctx.strokeRect(px, 470, 26, 445);
         }
+      } else if (EXTRA_OUTDOOR[id]) {
+        EXTRA_OUTDOOR[id](ctx, strokeCol);
       } else if (id === 'pasar_tradisional') {
         ctx.fillStyle = '#D64545';
         ctx.fillRect(ox, 420, 480, 495);

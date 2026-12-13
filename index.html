@@ -603,6 +603,7 @@
         <button type="button" class="btn-ghost" data-rate="tidak_lucu">🙁 Tidak</button>
       </div>
       <div id="rateInfo" style="margin-top:6px;font-size:11px;color:#94a3b8;"></div>
+      <button type="button" class="btn-ghost" id="btnSampul" style="width:100%;margin-top:10px;padding:10px;">🖼️ Simpan Gambar Sampul (hook)</button>
     </div>
 
     <!-- API & CLOUDINARY / WEBHOOK SETTINGS -->
@@ -1872,6 +1873,34 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       });
     });
 
+    document.getElementById('btnSampul').addEventListener('click', () => {
+      if (!currentProject || !currentProject.scenes || rigError) return;
+      const sc0 = currentProject.scenes[0];
+      if (!sc0 || !sc0.bgId) { setStatus('⚠️ Sampul hanya untuk draf versi baru.', 'err'); return; }
+      stopPlayback();
+      const buf = sceneAudioBuffers[0];
+      const dur = (buf && buf.duration) || sc0.dur || 3;
+      modeSampul = true;
+      try {
+        renderSceneFrame(0, Math.min(0.9, 1.5 / dur));
+        canvas.toBlob((blob) => {
+          modeSampul = false;
+          renderSceneFrame(0, 0.25);
+          if (!blob) { setStatus('⚠️ Gagal membuat sampul.', 'err'); return; }
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'sampul-' + (currentProject.id || Date.now()) + '.png';
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+          setStatus('🖼️ Sampul disimpan (1 frame awal dengan teks hook).', 'ok');
+        }, 'image/png');
+      } catch (e) {
+        modeSampul = false;
+        setStatus('⚠️ Gagal membuat sampul: ' + e.message, 'err');
+      }
+    });
+
     document.getElementById('btnCopyCaption').addEventListener('click', async () => {
       if (!currentProject) return;
       try {
@@ -1922,6 +1951,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
     }
 
     const SAFE_SHIFT_Y = 170;
+    let modeSampul = false;
     const SUB_TOP = 880;
 
     function renderSceneFrame(sceneIdx, progress01) {
@@ -1942,9 +1972,10 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       // Adegan digeser ke atas supaya kaki tokoh dan subtitle berada di atas zona tombol platform.
       ctx.clearRect(0, 0, 720, 1280);
       ctx.save();
-      ctx.translate(0, -SAFE_SHIFT_Y);
+      ctx.translate(0, modeSampul ? 0 : -SAFE_SHIFT_Y);
       window.ADEGAN.draw(sc, sceneRt[sceneIdx], progress01 * dur, dur, performance.now() / 1000);
       ctx.restore();
+      if (modeSampul) return;
 
       // Panel keterangan di bawah: opak di dasar kanvas, memudar ke atas.
       ctx.fillStyle = '#080c18';
@@ -2503,7 +2534,8 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         if (sc.callout) {
           playProceduralSFX(ctxAudio, sfxMasterBus, 'pop-ding', cursor);
         } else if (sc.cameoText) {
-          playProceduralSFX(ctxAudio, sfxMasterBus, 'pop-ding', cursor + 0.3);
+          const tBalon = (window.ADEGAN && window.ADEGAN.awalBalon && !rigError) ? window.ADEGAN.awalBalon(sc, buf.duration) : 0.3;
+          playProceduralSFX(ctxAudio, sfxMasterBus, 'pop-ding', cursor + tBalon);
         }
 
         if (idx === sceneAudioBuffers.length - 1 && idx > 0) {

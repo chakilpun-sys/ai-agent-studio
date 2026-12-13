@@ -62,8 +62,8 @@
   }
 
   const ALIAS = {
-    latar: { pasar: 'pasar_tradisional', kantor: 'kantor_kelurahan', kelurahan: 'kantor_kelurahan', dpr: 'gedung_dpr', gedung: 'gedung_dpr', rapat: 'ruang_rapat', warung: 'warung_kopi', kopi: 'warung_kopi', studio: 'studio_berita', berita: 'studio_berita', rumah: 'perumahan', kompleks: 'perumahan', jalan_raya: 'jalan' },
-    kostum: { pejabat: 'pejabat_berjas', pejabat_berjas: 'pejabat_berjas', warga: 'warga_santai', polisi: 'satpol_pp', satpol: 'satpol_pp', driver_ojol: 'ojol', pengemudi: 'ojol', presenter: 'presenter_berita', reporter: 'presenter_berita', pedagang: 'warga_santai', anak_muda: 'warga_santai', nenek: 'ibu_ibu', ibu: 'ibu_ibu', bapak: 'warga_santai', kakek: 'kakek' },
+    latar: { pasar: 'pasar_tradisional', kantor: 'kantor_kelurahan', kelurahan: 'kantor_kelurahan', dpr: 'gedung_dpr', gedung: 'gedung_dpr', rapat: 'ruang_rapat', warung: 'warung_kopi', kopi: 'warung_kopi', studio: 'studio_berita', berita: 'studio_berita', rumah: 'perumahan', kompleks: 'perumahan', jalan_raya: 'jalan', tamu: 'ruang_tamu', ruang_keluarga: 'ruang_tamu', rumah_tangga: 'dapur', bank: 'loket_bank', loket: 'loket_bank', pom_bensin: 'spbu', bensin: 'spbu', halaman_sekolah: 'sekolah', kelas: 'sekolah' },
+    kostum: { pejabat: 'pejabat_berjas', pejabat_berjas: 'pejabat_berjas', warga: 'warga_santai', polisi: 'satpol_pp', satpol: 'satpol_pp', driver_ojol: 'ojol', pengemudi: 'ojol', presenter: 'presenter_berita', reporter: 'presenter_berita', anak_muda: 'netizen_hoodie', netizen: 'netizen_hoodie', hoodie: 'netizen_hoodie', karyawan: 'karyawan_kantor', pegawai: 'karyawan_kantor', siswa: 'pelajar', murid: 'pelajar', nenek: 'ibu_ibu', ibu: 'ibu_ibu', bapak: 'warga_santai', kakek: 'kakek' },
     pose: { berdiri: 'diam', bicara_keras: 'berteriak', teriak: 'berteriak', tunjuk: 'menunjuk', kaget: 'kaget_mundur', sedih: 'berdiri_sedih', lipat_tangan: 'silang_tangan', tepuk: 'tepuk_tangan', hp: 'angkat_hp', gunting: 'gunting_pita', bereaksi: 'bereaksi' },
     expr: { tersenyum: 'senang', gembira: 'senang', bahagia: 'senang', heran: 'kaget', bingung: 'kaget', terkejut: 'kaget', lelah: 'sedih', kesal: 'marah', marah_besar: 'marah', cemas: 'takut' },
     waktu: { siang: 'pagi', pagi: 'pagi', sore: 'sore', malam: 'malam' }
@@ -71,7 +71,8 @@
 
   const PEMBICARA = {
     pejabat_berjas: 'Pejabat', demonstran: 'Demonstran', ibu_ibu: 'Ibu-ibu', ojol: 'Driver Ojol',
-    presenter_berita: 'Presenter', warga_santai: 'Warga', satpol_pp: 'Satpol PP', kakek: 'Kakek'
+    presenter_berita: 'Presenter', warga_santai: 'Warga', satpol_pp: 'Satpol PP', kakek: 'Kakek',
+    netizen_hoodie: 'Netizen', pedagang: 'Pedagang', karyawan_kantor: 'Karyawan', pelajar: 'Pelajar'
   };
 
   const norm = (s) => String(s || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
@@ -137,6 +138,7 @@
       '- 6 sampai 8 adegan. Satu adegan memuat 1 atau 2 kalimat naskah (tidak boleh lebih dari 2), disalin PERSIS tanpa diubah ke "narration", urut dari atas ke bawah, tidak ada kalimat yang terlewat.',
       '- 1 sampai 2 tokoh per adegan; pilih tokoh dan pose yang cocok dengan isi kalimat (pose menunjuk bila menyebut sesuatu, gunting_pita bila soal peresmian, angkat_hp bila soal live atau viral, berteriak bila soal protes, pegang_kepala bila bingung).',
       '- 0 sampai 2 benda per adegan yang relevan dengan kalimat.',
+      '- Pilih latar sesuai topik: ruang_tamu (nonton TV, warganet), dapur (air, gas, harga pangan), spbu (BBM, energi), loket_bank (uang, kripto, bank), sekolah (pendidikan), kantor_kelurahan (bansos, layanan). Pakai gedung_dpr HANYA bila naskah menyebut DPR atau parlemen.',
       '- Adegan pertama adalah hook visual: tunjukkan benda atau situasi paling absurd. Ganti latar dan tokoh antar adegan.',
       '- "teks_balon": maksimal 5 kata, dialog pendek tokoh yang BERBEDA dari narasi (reaksi, seruan, komentar), bukan salinan narasi. Kosongkan bila tak ada yang lucu.',
       '- Kamera "dekat" untuk dialog dan punchline; "lebar" hanya untuk pembuka.',
@@ -270,9 +272,9 @@
   }
 
   const KAMERA = {
-    dekat: [{ zoom: 1.06, panX: 0, panY: 14 }, { zoom: 1.20, panX: 45, panY: 28 }],
-    sedang: [{ zoom: 1.04, panX: 0, panY: 10 }, { zoom: 1.14, panX: 20, panY: 18 }],
-    lebar: [{ zoom: 1.02, panX: 0, panY: 8 }, { zoom: 1.08, panX: 10, panY: 12 }]
+    dekat: [{ zoom: 1.10, panX: 0, panY: 14 }, { zoom: 1.20, panX: 40, panY: 24 }],
+    sedang: [{ zoom: 1.06, panX: 0, panY: 10 }, { zoom: 1.14, panX: 24, panY: 18 }],
+    lebar: [{ zoom: 1.02, panX: 0, panY: 8 }, { zoom: 1.09, panX: 12, panY: 12 }]
   };
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -405,6 +407,12 @@
     if (/(aspal|lubang|jalan|macet|proyek jalan)/.test(s)) return 'jalan';
     if (/(rapat|anggaran|sidang|dewan)/.test(s)) return /dewan|dpr/.test(s) ? 'gedung_dpr' : 'ruang_rapat';
     if (/(kopi|warung|ojol|live|orderan)/.test(s)) return 'warung_kopi';
+    if (/(kripto|saham|bank|nasabah|investasi|kredit|pinjol|bunga|rupiah)/.test(s)) return 'loket_bank';
+    if (/(sekolah|murid|siswa|guru|belajar|ujian|perundungan|buli)/.test(s)) return 'sekolah';
+    if (/(bensin|bbm|spbu|solar|energi|migas|listrik)/.test(s)) return 'spbu';
+    if (/(air mati|keran|dapur|elpiji|tabung|masak|gas)/.test(s)) return 'dapur';
+    if (/(warganet|netizen|komentar|medsos|televisi|nonton|timeline)/.test(s)) return 'ruang_tamu';
+    if (/(bansos|bantuan|subsidi)/.test(s)) return 'kantor_kelurahan';
     if (/(pasar|cabai|harga|dagang|sembako)/.test(s)) return 'pasar_tradisional';
     if (/(berita|viral|media|wartawan|trending)/.test(s)) return 'studio_berita';
     if (/(kelurahan|surat|ktp|berkas)/.test(s)) return 'kantor_kelurahan';
@@ -415,6 +423,11 @@
   function kataKunciBenda(t) {
     const s = String(t || '').toLowerCase();
     if (/(lubang|aspal)/.test(s)) return 'lubang_jalan';
+    if (/(anjlok|rontok|longsor|merah|ambruk)/.test(s)) return 'layar_harga_merah';
+    if (/(komentar|netizen|warganet|medsos|ribut)/.test(s)) return 'komentar_netizen';
+    if (/(air|galon|ember|keran)/.test(s)) return 'ember_galon';
+    if (/(gas|elpiji|tabung)/.test(s)) return 'tabung_gas';
+    if (/(menunggu|antre|jam|lama|disetop)/.test(s)) return 'jam_dinding';
     if (/(grafik|harga|turun|naik|kripto|saham|chart)/.test(s)) return 'grafik_naik_turun';
     if (/(pita|gunting|peresmian|resmi)/.test(s)) return 'pita_peresmian';
     if (/(spanduk|protes|demo)/.test(s)) return 'spanduk_protes';

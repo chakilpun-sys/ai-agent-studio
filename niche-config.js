@@ -69,7 +69,12 @@
       'pasar_tradisional',
       'studio_berita',
       'perumahan',
-      'gedung_dpr'
+      'gedung_dpr',
+      'ruang_tamu',
+      'dapur',
+      'spbu',
+      'loket_bank',
+      'sekolah'
     ],
     daftarBenda: [
       'lubang_jalan',
@@ -84,7 +89,13 @@
       'tiang_listrik',
       'kerucut_jalan',
       'hp',
-      'megafon'
+      'megafon',
+      'tv_berita',
+      'ember_galon',
+      'tabung_gas',
+      'layar_harga_merah',
+      'komentar_netizen',
+      'jam_dinding'
     ],
     applyProfile: function (profileId) {
       const p = CHANNEL_PROFILES[profileId] || CHANNEL_PROFILES.kabar_setengah_sadar;
