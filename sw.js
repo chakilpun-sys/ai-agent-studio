@@ -1,9 +1,15 @@
-const CACHE_NAME = 'ai-agent-studio-v6.6';
+const CACHE_NAME = 'ai-agent-studio-v7.0-beta';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './sw.js'
+  './sw.js',
+  './niche-config.js',
+  './lib-backgrounds.js',
+  './lib-assets.js',
+  './rig-engine.js',
+  './script-pipeline.js',
+  './adegan.js'
 ];
 
 self.addEventListener('install', (event) => {
