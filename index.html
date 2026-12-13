@@ -298,6 +298,9 @@
       color: #fca5a5;
     }
 
+    .btn-ghost.aktif { border-color: #facc15; color: #facc15; background: rgba(250, 204, 21, 0.12); }
+    .idea-item.terpakai { opacity: 0.5; }
+
     .section-head {
       display: flex;
       align-items: center;
@@ -572,6 +575,20 @@
       </button>
     </div>
 
+    <!-- TINJAU NASKAH (muncul bila naskah belum lolos pemeriksaan) -->
+    <div class="card" id="reviewCard" style="display: none;">
+      <div class="section-head" style="margin-bottom: 4px;">
+        <span class="section-title">🔎 Tinjau Naskah</span>
+      </div>
+      <div id="reviewErrors" style="font-size:11.5px;color:#fca5a5;margin-bottom:6px;line-height:1.5;"></div>
+      <textarea id="reviewText" rows="10"></textarea>
+      <div style="margin-top:6px;font-size:11px;color:#94a3b8;">Satu kalimat per baris. Ubah kalimat yang bermasalah, lalu lanjutkan. Kamu yang memutuskan naskah ini aman.</div>
+      <div class="grid-2" style="margin-top:8px;">
+        <button type="button" class="btn-primary" id="btnReviewGo">▶️ Lanjutkan</button>
+        <button type="button" class="btn-ghost" id="btnReviewCancel">✖ Batal</button>
+      </div>
+    </div>
+
     <!-- CAPTION & HASHTAG CARD (Clean & Compact) -->
     <div class="card" id="captionCard" style="display: none;">
       <div class="section-head" style="margin-bottom: 4px;">
@@ -664,6 +681,9 @@
 
     const topicInput = document.getElementById('topicInput');
     const faktaInput = document.getElementById('faktaInput');
+    const reviewCard = document.getElementById('reviewCard');
+    const reviewErrors = document.getElementById('reviewErrors');
+    const reviewText = document.getElementById('reviewText');
     const themeSelect = document.getElementById('themeSelect');
     const voiceSelect = document.getElementById('voiceSelect');
     const sceneCountSelect = document.getElementById('sceneCountSelect');
@@ -897,6 +917,7 @@
         if (p.voice) voiceSelect.value = p.voice;
         if (p.sceneCount) sceneCountSelect.value = p.sceneCount;
         if (p.topic) topicInput.value = p.topic;
+        if (p.fakta) faktaInput.value = p.fakta;
 
         const draft = JSON.parse(localStorage.getItem(LS_DRAFT) || 'null');
         if (draft && draft.scenes && draft.scenes.length > 0) {
@@ -915,12 +936,13 @@
         theme: themeSelect.value,
         voice: voiceSelect.value,
         sceneCount: sceneCountSelect.value,
-        topic: topicInput.value
+        topic: topicInput.value,
+        fakta: faktaInput.value
       };
       localStorage.setItem(LS_PREFS, JSON.stringify(prefs));
     }
 
-    [themeSelect, voiceSelect, sceneCountSelect, topicInput].forEach((el) => {
+    [themeSelect, voiceSelect, sceneCountSelect, topicInput, faktaInput].forEach((el) => {
       el.addEventListener('change', savePrefs);
       el.addEventListener('input', savePrefs);
     });
@@ -940,6 +962,10 @@
       stopPlayback();
       invalidateRecordedVideo();
       localStorage.removeItem(LS_DRAFT);
+      topicInput.value = '';
+      faktaInput.value = '';
+      savePrefs();
+      document.getElementById('reviewCard').style.display = 'none';
       currentProject = null;
       sceneImages = [];
       sceneRt = [];
@@ -970,6 +996,20 @@
     document.getElementById('btnRefreshIdeas').addEventListener('click', () => {
       loadIdeas(true);
     });
+
+    const LS_USED = 'ai_studio_berita_terpakai';
+    function kunciBerita(t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 90); }
+    function muatTerpakai() {
+      try { const a = JSON.parse(localStorage.getItem(LS_USED) || '[]'); return Array.isArray(a) ? a : []; } catch (_) { return []; }
+    }
+    function tandaiTerpakai(t) {
+      const k = kunciBerita(t);
+      if (!k) return;
+      const a = muatTerpakai().filter((x) => x !== k);
+      a.push(k);
+      while (a.length > 300) a.shift();
+      try { localStorage.setItem(LS_USED, JSON.stringify(a)); } catch (_) {}
+    }
 
     function renderIdeaItems(ideas, isLive = false) {
       ideaList.innerHTML = '';
@@ -1011,14 +1051,18 @@
         const items = Array.isArray(data.items) ? data.items.filter((x) => x && x.judul).slice(0, 10) : [];
         if (!data.ok || !items.length) throw new Error(data.pesan || 'daftar berita kosong');
         ideaList.innerHTML = '';
-        items.forEach((it) => {
+        const terpakai = new Set(muatTerpakai());
+        const pernah = (it) => terpakai.has(kunciBerita(it.judul));
+        const urut = items.filter((it) => !pernah(it)).concat(items.filter(pernah));
+        urut.forEach((it) => {
+          const sudah = pernah(it);
           const div = document.createElement('div');
-          div.className = 'idea-item';
+          div.className = 'idea-item' + (sudah ? ' terpakai' : '');
           const t = document.createElement('span');
           t.textContent = it.judul + (it.sumber ? ` — ${it.sumber}` : '');
           const tag = document.createElement('span');
           tag.style.cssText = 'color:#38bdf8;font-weight:800;font-size:11px;white-space:nowrap;';
-          tag.textContent = 'PAKAI ↗';
+          tag.textContent = sudah ? '✓ SUDAH' : 'PAKAI ↗';
           div.appendChild(t); div.appendChild(tag);
           div.addEventListener('click', () => {
             topicInput.value = String(it.judul).slice(0, 300);
@@ -1188,13 +1232,12 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 
       stopPlayback();
       invalidateRecordedVideo();
+      reviewCard.style.display = 'none';
       const btnGen = document.getElementById('btnGenerate');
       btnGen.disabled = true;
 
       try {
         if (rigError) throw new Error('Mesin karakter gagal dimuat: ' + rigError);
-        const selectedTheme = themeSelect.value;
-        const selectedVoice = voiceSelect.value;
         const fakta = faktaInput.value.trim();
 
         const res = await window.SCRIPT_PIPELINE.buatNaskah({
@@ -1202,43 +1245,11 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
           onProgress: (t) => setStatus(`🧠 ${t}`)
         });
         if (res.status === 'PERLU_TINJAU') {
-          const msgs = (res.cek && res.cek.errors) ? res.cek.errors.join(' • ') : 'tidak lolos pemeriksaan';
-          setStatus(`⚠️ Naskah belum lolos pemeriksaan keamanan: ${msgs}. Perbaiki kolom Fakta/Topik lalu tekan Racik lagi.`, 'err');
+          tampilkanTinjau(res);
           return;
         }
         if (res.status !== 'OK') throw new Error(`${res.kode || 'ERR'}: ${res.pesan || 'gagal'}`);
-
-        const activeThemeKey = selectedTheme !== 'auto' ? selectedTheme : 'satire';
-        const activeVoice = selectedVoice !== 'auto' ? selectedVoice : THEME_CONFIG[activeThemeKey].defaultVoice;
-        const parsed = {
-          engine: 'rig',
-          theme: activeThemeKey,
-          voice: activeVoice,
-          title: res.caption.title,
-          description: res.caption.description,
-          hashtags: res.caption.hashtags,
-          fullCaption: res.caption.fullCaption,
-          topik: topic,
-          lines: res.lines,
-          versiPrompt: (res.meta && res.meta.versiPrompt) || '',
-          scenes: res.beats.map((b) => Object.assign({ act: '', headline: '', callout: '' }, b))
-        };
-
-        sceneImages = [];
-        sceneRt = window.ADEGAN.prepare(parsed.scenes);
-        sceneAudioBuffers = [];
-
-        setStatus(`🎙️ Merekam suara narator (${activeVoice}) & menyinkronkan ${parsed.scenes.length} adegan...`);
-        sceneAudioBuffers = await generateAndSliceTTS(apiKey, parsed.scenes, activeVoice);
-
-        currentProject = parsed;
-        saveDraftProject(parsed);
-        showCaptionCard(parsed);
-        updateProgressDots(parsed.scenes.length, 0);
-        renderSceneFrame(0, 0.25);
-
-        const cat = res.dipakaiCadangan ? ' (sutradara cadangan dipakai)' : '';
-        setStatus(`✅ Selesai! ${parsed.scenes.length} adegan siap${cat}. Periksa dulu sebelum dikirim.`, 'ok');
+        await prosesHasilNaskah(res, topic, apiKey);
       } catch (err) {
         console.error(err);
         setStatus(`❌ Gagal meracik: ${err.message}`, 'err');
@@ -1246,6 +1257,89 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         btnGen.disabled = false;
       }
     });
+
+    function tampilkanTinjau(res) {
+      const msgs = (res.cek && res.cek.errors) ? res.cek.errors : ['tidak lolos pemeriksaan'];
+      reviewErrors.textContent = '⚠️ ' + msgs.join(' • ');
+      reviewText.value = (res.lines || []).join('\n');
+      reviewCard.style.display = 'block';
+      setStatus('⚠️ Naskah belum lolos pemeriksaan. Tinjau dan ubah di kartu "Tinjau Naskah", lalu tekan Lanjutkan.', 'err');
+      reviewCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    document.getElementById('btnReviewCancel').addEventListener('click', () => {
+      reviewCard.style.display = 'none';
+      setStatus('Naskah dibatalkan. Ubah topik atau fakta, lalu tekan Racik lagi.');
+    });
+
+    document.getElementById('btnReviewGo').addEventListener('click', async () => {
+      const apiKey = apiKeyInput.value.trim();
+      const topic = topicInput.value.trim();
+      const lines = reviewText.value.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+      if (!lines.length) { setStatus('⚠️ Naskah kosong.', 'err'); return; }
+      const btn = document.getElementById('btnReviewGo');
+      btn.disabled = true;
+      try {
+        stopPlayback();
+        invalidateRecordedVideo();
+        setStatus('🎬 Menyusun adegan dari naskah yang kamu setujui...');
+        const res = await window.SCRIPT_PIPELINE.adegankanNaskah({
+          lines, topik: topic, fakta: faktaInput.value.trim(), apiKey, store: localStorage, lanjutMeski: true
+        });
+        if (res.status !== 'OK') throw new Error(`${res.kode || 'ERR'}: ${res.pesan || 'gagal'}`);
+        reviewCard.style.display = 'none';
+        await prosesHasilNaskah(res, topic, apiKey);
+      } catch (err) {
+        console.error(err);
+        setStatus(`❌ Gagal menyusun adegan: ${err.message}`, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Naskah sudah lolos (atau disetujui manual): suara, draf, dan tampilan.
+    async function prosesHasilNaskah(res, topic, apiKey) {
+      const selectedTheme = themeSelect.value;
+      const selectedVoice = voiceSelect.value;
+      const activeThemeKey = selectedTheme !== 'auto' ? selectedTheme : 'satire';
+      const activeVoice = selectedVoice !== 'auto' ? selectedVoice : THEME_CONFIG[activeThemeKey].defaultVoice;
+      const parsed = {
+        engine: 'rig',
+        id: 'N' + Date.now(),
+        rating: '',
+        theme: activeThemeKey,
+        voice: activeVoice,
+        title: res.caption.title,
+        description: res.caption.description,
+        hashtags: res.caption.hashtags,
+        fullCaption: res.caption.fullCaption,
+        topik: topic,
+        lines: res.lines,
+        suasana: res.suasana || 'santai_ironis',
+        sensitif: !!res.sensitif,
+        teksHook: res.teksHook || '',
+        versiPrompt: (res.meta && res.meta.versiPrompt) || '',
+        scenes: res.beats.map((b) => Object.assign({ act: '', headline: '', callout: '' }, b))
+      };
+
+      sceneImages = [];
+      sceneRt = window.ADEGAN.prepare(parsed.scenes);
+      sceneAudioBuffers = [];
+
+      setStatus(`🎙️ Merekam suara narator (${activeVoice}) & menyinkronkan ${parsed.scenes.length} adegan...`);
+      sceneAudioBuffers = await generateAndSliceTTS(apiKey, parsed.scenes, activeVoice);
+
+      currentProject = parsed;
+      saveDraftProject(parsed);
+      tandaiTerpakai(topic);
+      showCaptionCard(parsed);
+      updateProgressDots(parsed.scenes.length, 0);
+      renderSceneFrame(0, 0.25);
+
+      const cat = res.dipakaiCadangan ? ' (sutradara cadangan dipakai)' : '';
+      const sens = parsed.sensitif ? ' ⚠️ Topik sensitif: pastikan satirnya hanya menyasar reaksi orang banyak, bukan korban.' : '';
+      setStatus(`✅ Selesai! ${parsed.scenes.length} adegan siap${cat}. Periksa dulu sebelum dikirim.${sens}`, 'ok');
+    }
 
     function safeParseProjectJson(rawText, selectedTheme) {
       let cleaned = rawText.trim();
@@ -1398,7 +1492,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
             throw new Error('Data audio TTS tidak ditemukan dalam respons');
           }
 
-          const fullBuffer = await decodeGeminiAudio(inlineData.data, inlineData.mimeType || '', ctxAudio);
+          const fullBuffer = padatkanJeda(await decodeGeminiAudio(inlineData.data, inlineData.mimeType || '', ctxAudio), ctxAudio);
           return sliceAudioByScenes(fullBuffer, scenes, ctxAudio);
         } catch (err) {
           lastErr = err;
@@ -1438,6 +1532,46 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         channel[i] = int16 / 32768;
       }
       return audioBuffer;
+    }
+
+    // Jeda panjang (di atas 0,35 dtk) dipadatkan jadi 0,22 dtk supaya video tidak terasa lambat.
+    function padatkanJeda(buf, ctxAudio) {
+      const sr = buf.sampleRate;
+      const d = buf.getChannelData(0);
+      const win = Math.max(1, Math.floor(sr * 0.01));
+      const nWin = Math.floor(d.length / win);
+      const sepi = new Uint8Array(nWin);
+      for (let w = 0; w < nWin; w++) {
+        let sum = 0;
+        const st = w * win;
+        for (let i = 0; i < win; i++) { const v = d[st + i]; sum += v * v; }
+        sepi[w] = Math.sqrt(sum / win) < 0.012 ? 1 : 0;
+      }
+      const minRun = 35;
+      const keepEach = 11;
+      const pieces = [];
+      let total = 0;
+      let w = 0;
+      let lastCopied = 0;
+      while (w < nWin) {
+        if (!sepi[w]) { w++; continue; }
+        let e = w;
+        while (e < nWin && sepi[e]) e++;
+        if (e - w > minRun) {
+          pieces.push(d.subarray(lastCopied * win, (w + keepEach) * win));
+          total += (w + keepEach) * win - lastCopied * win;
+          lastCopied = e - keepEach;
+        }
+        w = e;
+      }
+      pieces.push(d.subarray(lastCopied * win));
+      total += d.length - lastCopied * win;
+      if (pieces.length === 1) return buf;
+      const out = ctxAudio.createBuffer(1, total, sr);
+      const od = out.getChannelData(0);
+      let pos = 0;
+      pieces.forEach((pc) => { od.set(pc, pos); pos += pc.length; });
+      return out;
     }
 
     function sliceAudioByScenes(fullBuffer, scenes, ctxAudio) {
@@ -1713,16 +1847,28 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
     function showCaptionCard(project) {
       captionCard.style.display = 'block';
       captionPreview.textContent = project.fullCaption || `${project.title}\n\n${project.description}\n\n${project.hashtags}`;
+      tampilRating();
+    }
+
+    const NAMA_RATING = { lucu: 'Lucu', biasa: 'Biasa', tidak_lucu: 'Tidak lucu' };
+    function tampilRating() {
+      const r = currentProject && currentProject.rating ? currentProject.rating : '';
+      document.querySelectorAll('[data-rate]').forEach((b) => b.classList.toggle('aktif', b.getAttribute('data-rate') === r));
+      document.getElementById('rateInfo').textContent = r ? `Dinilai: ${NAMA_RATING[r]} (bisa diganti).` : '';
     }
 
     document.querySelectorAll('[data-rate]').forEach((b) => {
       b.addEventListener('click', () => {
         if (!currentProject || !currentProject.lines) return;
-        const n = window.SCRIPT_PIPELINE.rateScript({
-          rating: b.getAttribute('data-rate'), topik: currentProject.topik || '',
+        if (!currentProject.id) currentProject.id = 'N' + Date.now();
+        const nilai = b.getAttribute('data-rate');
+        window.SCRIPT_PIPELINE.rateScript({
+          id: currentProject.id, rating: nilai, topik: currentProject.topik || '',
           lines: currentProject.lines, versiPrompt: currentProject.versiPrompt
         }, localStorage);
-        document.getElementById('rateInfo').textContent = `Tersimpan (${n} penilaian).`;
+        currentProject.rating = nilai;
+        saveDraftProject(currentProject);
+        tampilRating();
       });
     });
 
@@ -2593,7 +2739,9 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
             title: currentProject.title,
             description: currentProject.description,
             hashtags: currentProject.hashtags,
-            fullCaption: currentProject.fullCaption
+            fullCaption: currentProject.fullCaption,
+            versiNaskah: currentProject.versiPrompt || '',
+            suasana: currentProject.suasana || ''
           };
 
           const hookRes = await fetch(webhookUrl, {

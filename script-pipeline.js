@@ -13,8 +13,8 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (root) {
   'use strict';
 
-  const VERSION = '1.0.0';
-  const PROMPT_VERSION = 'v1-ironi';
+  const VERSION = '1.1.0';
+  const PROMPT_VERSION = 'v2-hook8';
 
   const ERR = {
     LLM_HTTP: 'ERR_LLM_HTTP',
@@ -30,16 +30,23 @@
     maxKalimat: 10,
     targetKalimat: '8 sampai 9',
     maxKataPerKalimat: 14,
+    maxKataHook: 8,
+    batasKerasHook: 10,
     kataPerDetik: 2.7,
     maxCast: 2,
     maxProps: 2,
     minBeats: 4,
     maxBeats: 12,
     maxKalimatPerAdegan: 2,
-    maxKataBalon: 8,
+    maxKataBalon: 6,
     modelCerita: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash'],
     modelSutradara: ['gemini-3.5-flash-lite']
   };
+
+  const SUASANA = ['santai_ironis', 'upbeat_usil', 'tegang_lucu', 'datar_dramatis'];
+  const SUASANA_BAWAAN = 'santai_ironis';
+  const RE_SENSITIF = /(rusuh|kerusuhan|korban|buli|perundungan|bully|tewas|meninggal|bencana|gempa|banjir|longsor|kekerasan|pembunuhan|bunuh|diskriminasi|\bsara\b|pelecehan|penculikan|bunuh diri)/i;
+  const deteksiSensitif = (t) => RE_SENSITIF.test(String(t || ''));
 
   // ---------- kosakata asli mesin ----------
   function vocab() {
@@ -73,13 +80,13 @@
 
   // ---------- prompt ----------
   const CONTOH_BAWAAN = [
-    'Kripto turun lagi. Dan jujur, ini kabar baik.',
+    'Kripto anjlok, dan itu kabar baik.',
     'Akhirnya semua orang kompak: yang salah pasti orang besar di sana.',
     'Bukan karena beli di puncak. Bukan karena ikut-ikutan grup chat.',
     'Turun itu sehat, kata orang yang kemarin bilang naik itu pasti.',
     'Grafik merah bukan bencana. Itu hijau yang lagi merenung.',
     'Pelajarannya sederhana: kalau naik, itu skill kita. Kalau turun, itu salah orang lain.',
-    'Kamu tim menyalahkan, atau tim diam-diam cek harga lagi?'
+    'Jadi, kripto anjlok itu kabar baik, atau kamu masih menyalahkan?'
   ];
 
   function buildStoryPrompt(o) {
@@ -95,10 +102,10 @@
       'Narator tidak pernah mengaku sedang menyindir dan tetap serius sampai akhir.',
       '',
       `TULIS ${CONFIG.targetKalimat} kalimat pendek (maksimal 12 kata per kalimat) dengan struktur:`,
-      '1. Hook (1-2 kalimat): pernyataan terbalik yang mengejutkan. Jangan buka dengan "Halo", "Hari ini", atau "Pernah nggak sih".',
+      `1. Hook (TEPAT 1 kalimat, MAKSIMAL ${CONFIG.maxKataHook} kata): pernyataan terbalik yang mengejutkan dan langsung ke inti. Jangan buka dengan "Halo", "Hari ini", atau "Pernah nggak sih".`,
       '2. Alasan pura-pura (4-5 kalimat): tiap alasan lebih absurd dari sebelumnya; sindiran menunjuk kebiasaan orang banyak, bukan orang tertentu. Pakai aturan tiga: dua hal wajar, hal ketiga absurd.',
       '3. Punchline (1 kalimat): pembalikan yang membuat orang tertohok, bukan ringkasan.',
-      '4. Penutup (1 kalimat): pertanyaan singkat yang memancing komentar.',
+      '4. Penutup (1 kalimat): pertanyaan singkat yang memancing komentar DAN memakai kata kunci dari hook, supaya terasa melingkar ke awal dan penonton ingin menonton ulang.',
       '',
       'BATASAN KERAS:',
       '- Pihak yang disalahkan disebut generik ("orang besar itu", "mereka di atas sana"). Jangan sebut nama orang, partai, atau merek sungguhan.',
@@ -131,15 +138,20 @@
       '- 1 sampai 2 tokoh per adegan; pilih tokoh dan pose yang cocok dengan isi kalimat (pose menunjuk bila menyebut sesuatu, gunting_pita bila soal peresmian, angkat_hp bila soal live atau viral, berteriak bila soal protes, pegang_kepala bila bingung).',
       '- 0 sampai 2 benda per adegan yang relevan dengan kalimat.',
       '- Adegan pertama adalah hook visual: tunjukkan benda atau situasi paling absurd. Ganti latar dan tokoh antar adegan.',
-      '- "teks_balon": maksimal 8 kata, kutipan pendek dari ucapan tokoh, boleh kosong.',
-      '- Kamera "dekat" untuk dialog; "lebar" hanya untuk pembuka.',
+      '- "teks_balon": maksimal 5 kata, dialog pendek tokoh yang BERBEDA dari narasi (reaksi, seruan, komentar), bukan salinan narasi. Kosongkan bila tak ada yang lucu.',
+      '- Kamera "dekat" untuk dialog dan punchline; "lebar" hanya untuk pembuka.',
+      '- Bila adegan memuat 2 kalimat, beri tiap tokoh utama "pose2" dan "expr2" (pose dan ekspresi pada kalimat kedua) yang berbeda dari "pose"/"expr".',
+      '- "masuk": "kiri" atau "kanan" bila tokoh utama berjalan masuk ke adegan itu (pakai di adegan pertama), selain itu kosong.',
+      '- "teks_hook" (di tingkat atas): 3 sampai 6 kata, inti kalimat pertama untuk teks besar di layar.',
+      `- "suasana" (di tingkat atas): pilih satu dari ${SUASANA.join(', ')} sesuai nada naskah (santai_ironis untuk harga dan ekonomi, upbeat_usil untuk hal ringan, tegang_lucu untuk krisis, datar_dramatis untuk sindiran serius).`,
+      '- "sensitif" (di tingkat atas): true bila topik menyangkut korban, kekerasan, kerusuhan, bencana, SARA, atau anak; selain itu false.',
       '',
       '- "judul": judul video untuk platform, maksimal 90 karakter, berbentuk pertanyaan atau klaim aneh yang memancing komentar, tanpa nama orang sungguhan, tanpa angka yang tidak ada di naskah.',
       '- "deskripsi": 1-2 kalimat pendek yang ditutup ajakan berkomentar.',
       '- "hashtag": 4 sampai 6 tagar relevan (satir, komedi, topik).',
       '',
       'FORMAT (satu objek JSON valid, tanpa komentar):',
-      '{"judul":"...","deskripsi":"...","hashtag":["#satir","#komedi"],"adegan":[{"narration":"...","bgId":"jalan","timeOfDay":"pagi","weather":"cerah","props":["lubang_jalan"],"cast":[{"kostum":"demonstran","pose":"menunjuk","expr":"marah"},{"kostum":"ibu_ibu","pose":"bereaksi","expr":"kaget"}],"cameoActorIdx":0,"teks_balon":"Kolam gratis nih!","kamera":"dekat"}]}',
+      '{"judul":"...","deskripsi":"...","hashtag":["#satir","#komedi"],"teks_hook":"...","suasana":"santai_ironis","sensitif":false,"adegan":[{"narration":"...","bgId":"jalan","timeOfDay":"pagi","weather":"cerah","props":["lubang_jalan"],"cast":[{"kostum":"demonstran","pose":"menunjuk","expr":"marah","pose2":"berteriak","expr2":"kaget"},{"kostum":"ibu_ibu","pose":"bereaksi","expr":"kaget"}],"cameoActorIdx":0,"teks_balon":"Kolam gratis nih!","kamera":"dekat","masuk":"kiri"}]}',
       '',
       'NASKAH:',
       lines.map((l, i) => `${i + 1}. ${l}`).join('\n')
@@ -223,6 +235,16 @@
       });
     });
     if (lines[0] && /^(halo|hai|hari ini|pernah nggak sih|tahukah)/i.test(lines[0])) warnings.push('Hook generik di kalimat pertama.');
+    if (lines[0]) {
+      const wh = words(lines[0]).length;
+      if (wh > c.batasKerasHook) errors.push(`Hook terlalu panjang (${wh} kata, maksimal ${c.maxKataHook}).`);
+      else if (wh > c.maxKataHook) warnings.push(`Hook agak panjang (${wh} kata, target ${c.maxKataHook}).`);
+    }
+    if (lines.length > 1) {
+      const kunci = normText(lines[0]).split(' ').filter((x) => x.length >= 4);
+      const akhir = ' ' + normText(lines[lines.length - 1]) + ' ';
+      if (kunci.length && !kunci.some((k) => akhir.includes(' ' + k + ' '))) warnings.push('Penutup belum menyambung ke kata kunci hook.');
+    }
     if (lines.length && !/\?\s*$/.test(lines[lines.length - 1])) warnings.push('Penutup bukan pertanyaan pemancing komentar.');
     if (estDetik > 42) warnings.push(`Perkiraan durasi ${estDetik} detik, agak panjang.`);
     if (estDetik < 14) warnings.push(`Perkiraan durasi ${estDetik} detik, agak pendek.`);
@@ -339,6 +361,10 @@
           expr
         };
         if (typeof c.walkFromX === 'number' && typeof c.walkToX === 'number') { out.walkFromX = c.walkFromX; out.walkToX = c.walkToX; }
+        const pose2 = mapId(c.pose2, v.pose, ALIAS.pose, butuh, 'pose');
+        const expr2 = mapId(c.expr2, v.expr, ALIAS.expr, butuh, 'ekspresi');
+        if (pose2 && pose2 !== pose) out.pose2 = pose2;
+        if (expr2 && expr2 !== expr) out.expr2 = expr2;
         return out;
       });
 
@@ -362,9 +388,15 @@
       const cam = KAMERA[norm(b.kamera)] || KAMERA.dekat;
       beat.camFrom = Object.assign({}, cam[0]);
       beat.camTo = Object.assign({}, cam[1]);
+      const masuk = norm(b.masuk);
+      if (masuk === 'kiri' || masuk === 'kanan') beat.masuk = masuk;
       return beat;
     });
 
+    if (beats.length) {
+      if (!beats[0].masuk) beats[0].masuk = 'kiri';
+      beats[beats.length - 1].keluar = 'kanan';
+    }
     return { beats, butuhAset: Array.from(new Set(butuh)), perbaikan };
   }
 
@@ -411,7 +443,8 @@
     const raw = groups.map((g, i) => {
       const narr = g.join(' ');
       const benda = kataKunciBenda(narr);
-      const balon = words(g[0]).slice(0, CONFIG.maxKataBalon).join(' ').replace(/[.]+$/, '');
+      const reaksi = ['Hah?', 'Serius nih?', 'Masa sih?', 'Wah, iya ya!', 'Ya ampun!'];
+      const balon = i % 2 === 1 ? reaksi[(i >> 1) % reaksi.length] : '';
       return {
         narration: narr,
         bgId: kataKunciLatar(narr) || ['jalan', 'warung_kopi', 'ruang_rapat'][i % 3],
@@ -488,7 +521,11 @@
   function rateScript(o, store) {
     const s = getStore(store);
     const all = loadRatings(s);
-    all.push({ ts: new Date().toISOString(), topik: o.topik, rating: o.rating, tag: o.tag || '', versiPrompt: o.versiPrompt || PROMPT_VERSION, lines: o.lines });
+    if (o.id) {
+      const idx = all.findIndex((r) => r.id === o.id);
+      if (idx >= 0) all.splice(idx, 1);
+    }
+    all.push({ id: o.id || '', ts: new Date().toISOString(), topik: o.topik, rating: o.rating, tag: o.tag || '', versiPrompt: o.versiPrompt || PROMPT_VERSION, lines: o.lines });
     while (all.length > 200) all.shift();
     s.setItem(KEY_RATING, JSON.stringify(all));
     return all.length;
@@ -517,6 +554,18 @@
     return d;
   }
 
+  function susunMeta(capRaw, lines, topik, fakta) {
+    capRaw = capRaw && typeof capRaw === 'object' ? capRaw : {};
+    const sensitif = capRaw.sensitif === true || deteksiSensitif([topik, fakta, lines.join(' ')].join(' '));
+    let suasana = norm(capRaw.suasana);
+    if (!SUASANA.includes(suasana)) suasana = SUASANA_BAWAAN;
+    if (sensitif) suasana = 'datar_dramatis';
+    let hook = String(capRaw.teks_hook || '').replace(/\s+/g, ' ').trim();
+    if (!hook || words(hook).length > 7) hook = words(lines[0] || '').slice(0, 6).join(' ');
+    hook = hook.replace(/[.,;:!?…]+$/, '');
+    return { suasana, sensitif, teksHook: hook };
+  }
+
   // ---------- tahap sutradara (dipakai juga bila naskah diedit tangan) ----------
   async function susunAdegan(o) {
     const lines = o.lines;
@@ -541,7 +590,9 @@
       dipakaiCadangan = true;
       hasil = fallbackBeats(lines);
     }
-    return { hasil, dipakaiCadangan, catatan, caption: bersihkanCaption(capRaw, lines) };
+    const meta = susunMeta(capRaw, lines, o.topik, o.fakta);
+    if (hasil.beats && hasil.beats.length) hasil.beats[0].hookText = meta.teksHook;
+    return { hasil, dipakaiCadangan, catatan, caption: bersihkanCaption(capRaw, lines), meta };
   }
 
   // Dipakai UI: naskah sudah ada (mungkin diedit pemilik), tinggal disutradarai.
@@ -553,8 +604,8 @@
     const count = (r) => { log.llmCalls++; log.models.push(r.model); hitungPanggilan(r.model, o.store); return r; };
     if (!lines.length) return { status: 'GAGAL', kode: ERR.INPUT, pesan: 'Naskah kosong.' };
     if (!cek.ok && !o.lanjutMeski) return { status: 'PERLU_TINJAU', kode: ERR.SCRIPT_CHECK, lines, cek, meta: Object.assign({ versiPrompt: PROMPT_VERSION }, log) };
-    const sd = await susunAdegan({ lines, llm, modelSutradara: o.modelSutradara, count });
-    return { status: 'OK', lines, cek, beats: sd.hasil.beats, caption: sd.caption, butuhAset: sd.hasil.butuhAset, perbaikan: sd.catatan.concat(sd.hasil.perbaikan), dipakaiCadangan: sd.dipakaiCadangan, meta: Object.assign({ versiPrompt: PROMPT_VERSION, topik: o.topik || '' }, log) };
+    const sd = await susunAdegan({ lines, llm, modelSutradara: o.modelSutradara, count, topik: o.topik, fakta: o.fakta });
+    return { status: 'OK', lines, cek, beats: sd.hasil.beats, caption: sd.caption, butuhAset: sd.hasil.butuhAset, perbaikan: sd.catatan.concat(sd.hasil.perbaikan), dipakaiCadangan: sd.dipakaiCadangan, suasana: sd.meta.suasana, sensitif: sd.meta.sensitif, teksHook: sd.meta.teksHook, meta: Object.assign({ versiPrompt: PROMPT_VERSION, topik: o.topik || '' }, log) };
   }
 
   // ---------- alur utama ----------
@@ -595,7 +646,7 @@
 
       // 2. sutradara
       progress('Menyusun adegan...');
-      const sd = await susunAdegan({ lines, llm, modelSutradara, count });
+      const sd = await susunAdegan({ lines, llm, modelSutradara, count, topik, fakta });
       const hasil = sd.hasil;
       const dipakaiCadangan = sd.dipakaiCadangan;
       const catatan = sd.catatan;
@@ -603,7 +654,7 @@
       return {
         status: 'OK', lines, cek, beats: hasil.beats,
         caption: sd.caption, butuhAset: hasil.butuhAset, perbaikan: catatan.concat(hasil.perbaikan),
-        dipakaiCadangan,
+        dipakaiCadangan, suasana: sd.meta.suasana, sensitif: sd.meta.sensitif, teksHook: sd.meta.teksHook,
         meta: Object.assign({ versiPrompt: PROMPT_VERSION, topik }, log)
       };
     } catch (e) {
@@ -615,6 +666,6 @@
     VERSION, PROMPT_VERSION, ERR, CONFIG, vocab,
     buildStoryPrompt, buildDirectorPrompt,
     parseStory, checkStory, parseJsonLoose, validateBeats, fallbackBeats,
-    bersihkanCaption, splitKalimat, callGemini, buatNaskah, adegankanNaskah, rateScript, contohLucu, loadRatings, hitungPanggilan, memStore
+    bersihkanCaption, splitKalimat, deteksiSensitif, susunMeta, SUASANA, callGemini, buatNaskah, adegankanNaskah, rateScript, contohLucu, loadRatings, hitungPanggilan, memStore
   };
 });
