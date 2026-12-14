@@ -397,3 +397,14 @@ test('rateScript dengan id: penilaian baru menggantikan yang lama', () => {
   assert.equal(SP.loadRatings(st)[0].rating, 'tidak_lucu');
   assert.equal(SP.rateScript({ id: 'lain', rating: 'biasa', topik: 't2', lines: ['y'] }, st), 2);
 });
+
+test('kegagalan jaringan (DOMException) tidak menutupi pesan asli', async () => {
+  const P = require('../script-pipeline.js');
+  const abortErr = new DOMException('The operation was aborted', 'AbortError');
+  const fakeFetch = async () => { throw abortErr; };
+  let err;
+  try { await P.callGemini({ apiKey: "K", prompt: "x", fetchImpl: fakeFetch, models: ["m1"] }); } catch (e) { err = e; }
+  assert.ok(err, 'harus melempar error');
+  assert.match(err.message, /Waktu habis/);
+  assert.doesNotMatch(err.message, /only a getter/);
+});

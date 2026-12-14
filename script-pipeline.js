@@ -511,7 +511,10 @@
       } catch (e) {
         if (timer) clearTimeout(timer);
         if (e.fatal) throw e;
-        lastErr = Object.assign(e, { code: e.code || ERR.LLM_HTTP });
+        // DOMException (AbortError/NetworkError) punya properti `code` read-only: bungkus dengan Error baru.
+        const abort = e && e.name === 'AbortError';
+        const pesan = abort ? `Waktu habis menunggu Gemini (${model})` : `${(e && e.message) || 'Jaringan gagal'} (${model})`;
+        lastErr = Object.assign(new Error(pesan), { code: (e && typeof e.code === 'string' && e.code) || ERR.LLM_HTTP });
       }
     }
     throw lastErr || Object.assign(new Error('Semua model gagal'), { code: ERR.LLM_HTTP });
