@@ -395,11 +395,42 @@
       return beat;
     });
 
+    batasiLatar(beats, v.latar);
     if (beats.length) {
       if (!beats[0].masuk) beats[0].masuk = 'kiri';
       beats[beats.length - 1].keluar = 'kanan';
     }
     return { beats, butuhAset: Array.from(new Set(butuh)), perbaikan };
+  }
+
+  // Satu latar maksimal dua kali per video; sisanya diganti latar sejenis (dalam/luar ruang) yang belum penuh.
+  const LATAR_LUAR = ['jalan', 'pasar_tradisional', 'perumahan', 'spbu', 'sekolah'];
+  const LATAR_DALAM = ['warung_kopi', 'ruang_tamu', 'dapur', 'kantor_kelurahan', 'loket_bank', 'studio_berita', 'ruang_rapat'];
+  function batasiLatar(beats, daftar) {
+    const pakai = {};
+    const ada = (id) => !daftar || daftar.indexOf(id) !== -1;
+    beats.forEach((b, i) => {
+      const n = pakai[b.bgId] || 0;
+      if (n >= 2) {
+        const sejenis = LATAR_LUAR.indexOf(b.bgId) !== -1 ? LATAR_LUAR : LATAR_DALAM;
+        const sebut = /\b(dpr|dewan|parlemen)\b/i.test(b.narration || '');
+        const pilih = sejenis.concat(LATAR_LUAR, LATAR_DALAM)
+          .filter((id, k, a) => a.indexOf(id) === k && ada(id) && (pakai[id] || 0) < 2 && id !== 'gedung_dpr' && id !== b.bgId)
+          .filter((id) => id !== (beats[i - 1] && beats[i - 1].bgId));
+        if (pilih.length) b.bgId = pilih[0];
+        else if (sebut && ada('gedung_dpr')) b.bgId = 'gedung_dpr';
+      }
+      pakai[b.bgId] = (pakai[b.bgId] || 0) + 1;
+    });
+  }
+
+  // Topik cuaca (hujan/banjir/mendung...) -> semua adegan hujan; selain itu, adegan yang menyebut hujan saja.
+  const RE_CUACA_TOPIK = /\b(hujan|gerimis|badai|banjir|mendung|cuaca buruk|payung)\b/i;
+  const RE_CUACA_ADEGAN = /\b(hujan|gerimis|badai|mendung)\b/i;
+  function terapkanCuaca(beats, topik, fakta) {
+    if (!beats || !beats.length) return;
+    const semua = RE_CUACA_TOPIK.test(`${topik || ''} ${fakta || ''}`);
+    beats.forEach((b) => { if (semua || RE_CUACA_ADEGAN.test(b.narration || '')) b.weather = 'hujan'; });
   }
 
   function kataKunciLatar(t) {
@@ -599,6 +630,19 @@
     return d;
   }
 
+  // Hook cadangan dari kalimat pertama: utuh bila muat, kalau tidak dipotong di batas yang wajar
+  // (tidak berhenti di kata sambung seperti "sungguh", "yang", "dan").
+  const KATA_SAMBUNG = /^(yang|dan|di|ke|dari|untuk|pada|dengan|atau|sungguh|sangat|sebuah|bahwa|karena|jadi|itu|ini|adalah|bukan|tapi|tetapi|saat|ketika|kalau|jika)$/i;
+  function potongHook(w) {
+    const maks = CONFIG.maxKataHook;
+    if (w.length <= maks) return w.join(' ');
+    let n = maks;
+    // utamakan potong di tanda baca bila ada dalam jangkauan
+    for (let i = Math.min(maks, w.length) - 1; i >= 3; i--) { if (/[,;:]$/.test(w[i])) { n = i + 1; break; } }
+    while (n > 3 && KATA_SAMBUNG.test(String(w[n - 1]).replace(/[^\p{L}]/gu, ''))) n--;
+    return w.slice(0, n).join(' ');
+  }
+
   function susunMeta(capRaw, lines, topik, fakta) {
     capRaw = capRaw && typeof capRaw === 'object' ? capRaw : {};
     const sensitif = capRaw.sensitif === true || deteksiSensitif([topik, fakta, lines.join(' ')].join(' '));
@@ -606,7 +650,7 @@
     if (!SUASANA.includes(suasana)) suasana = SUASANA_BAWAAN;
     if (sensitif) suasana = 'datar_dramatis';
     let hook = String(capRaw.teks_hook || '').replace(/\s+/g, ' ').trim();
-    if (!hook || words(hook).length > 7) hook = words(lines[0] || '').slice(0, 6).join(' ');
+    if (!hook || words(hook).length > CONFIG.maxKataHook) hook = potongHook(words(lines[0] || ''));
     hook = hook.replace(/[.,;:!?…]+$/, '');
     return { suasana, sensitif, teksHook: hook };
   }
@@ -636,7 +680,11 @@
       hasil = fallbackBeats(lines);
     }
     const meta = susunMeta(capRaw, lines, o.topik, o.fakta);
-    if (hasil.beats && hasil.beats.length) hasil.beats[0].hookText = meta.teksHook;
+    if (hasil.beats && hasil.beats.length) {
+      hasil.beats[0].hookText = meta.teksHook;
+      terapkanCuaca(hasil.beats, o.topik, o.fakta);
+      if (dipakaiCadangan) batasiLatar(hasil.beats, null);
+    }
     return { hasil, dipakaiCadangan, catatan, caption: bersihkanCaption(capRaw, lines), meta };
   }
 
@@ -711,6 +759,6 @@
     VERSION, PROMPT_VERSION, ERR, CONFIG, vocab,
     buildStoryPrompt, buildDirectorPrompt,
     parseStory, checkStory, parseJsonLoose, validateBeats, fallbackBeats,
-    bersihkanCaption, splitKalimat, deteksiSensitif, susunMeta, SUASANA, callGemini, buatNaskah, adegankanNaskah, rateScript, contohLucu, loadRatings, hitungPanggilan, memStore
+    bersihkanCaption, splitKalimat, deteksiSensitif, susunMeta, potongHook, batasiLatar, terapkanCuaca, SUASANA, callGemini, buatNaskah, adegankanNaskah, rateScript, contohLucu, loadRatings, hitungPanggilan, memStore
   };
 });

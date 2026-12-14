@@ -26,7 +26,7 @@
         teksTerang: '#FFFFFF',
         overlaySore: 'rgba(246, 178, 107, 0.25)',
         overlayMalam: 'rgba(31, 42, 77, 0.45)',
-        overlayHujan: 'rgba(127, 147, 168, 0.22)'
+        overlayHujan: 'rgba(100, 120, 145, 0.34)'
       }
     }
   };

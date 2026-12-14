@@ -423,10 +423,10 @@
       ctx.fillText('HARGA', -100, -48);
     } else if (id === 'komentar_netizen') {
       const kata = ['wkwk', 'parah', 'gila', 'kok bisa?'];
-      for (let i = 0; i < 3; i++) {
-        const ph = (nowSec * 0.45 + i / 3) % 1;
+      for (let i = 0; i < 2; i++) {
+        const ph = (nowSec * 0.4 + i / 2) % 1;
         const by = 70 - ph * 190;
-        const bx = [-70, 15, 85][i];
+        const bx = [-45, 55][i];
         ctx.save();
         ctx.globalAlpha = Math.sin(Math.PI * ph);
         ctx.fillStyle = '#FFFFFF';
@@ -437,7 +437,7 @@
         ctx.fillStyle = '#2B1E1A';
         ctx.font = 'bold 16px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(kata[(i + Math.floor(nowSec * 0.45 + i / 3)) % kata.length], bx, by + 5);
+        ctx.fillText(kata[(i + Math.floor(nowSec * 0.4 + i / 2)) % kata.length], bx, by + 5);
         ctx.restore();
       }
     } else if (id === 'jam_dinding') {
@@ -849,9 +849,9 @@
 
       if (opts.showRain || opts.weather === 'hujan') {
         ctx.save();
-        ctx.strokeStyle = 'rgba(219, 234, 254, 0.65)';
-        ctx.lineWidth = 2.5;
-        for (let i = 0; i < 65; i++) {
+        ctx.strokeStyle = 'rgba(226, 238, 255, 0.85)';
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 110; i++) {
           const rx = ((i * 73 + nowSec * 240) % (w + 180)) - 90;
           const ry = ((i * 137 + nowSec * 820) % (h + 180)) - 90;
           ctx.beginPath();

@@ -362,7 +362,7 @@ test('susunMeta: suasana valid, teks hook, sensitif memaksa suasana datar', () =
   assert.equal(c.sensitif, true);
   assert.equal(c.suasana, 'datar_dramatis');
   const d = SP.susunMeta(null, ['Satu dua tiga empat lima enam tujuh delapan.'], 'x', '');
-  assert.equal(d.teksHook.split(' ').length, 6);
+  assert.equal(d.teksHook.split(' ').length, 8); // muat 8 kata: dipakai utuh
 });
 
 test('validateBeats: pose2/expr2, masuk di adegan pertama dan keluar di terakhir', () => {
@@ -440,4 +440,33 @@ test('error akhir merangkum semua percobaan model', async () => {
   try { await P.callGemini({ apiKey: 'K', prompt: 'x', fetchImpl: fakeFetch, models: ['lama-1', 'lama-2'] }); } catch (e) { err = e; }
   assert.match(err.message, /lama-1: waktu habis/);
   assert.match(err.message, /lama-2: HTTP 404/);
+});
+
+
+test('potongHook: tidak berhenti di kata sambung, utuh bila muat', () => {
+  assert.equal(SP.potongHook('Kabar Jakarta bakal hujan sungguh sangat melegakan'.split(' ')), 'Kabar Jakarta bakal hujan sungguh sangat melegakan');
+  const h = SP.potongHook('Warga borong gas padahal stok aman dan yang lain ikut antre'.split(' '));
+  assert.ok(h.split(' ').length <= 8);
+  assert.doesNotMatch(h, /\b(dan|yang|sungguh|sangat)$/i);
+  const k = SP.potongHook('Pemerintah bilang aman, tapi warga tetap saja antre borong gas'.split(' '));
+  assert.equal(k, 'Pemerintah bilang aman, tapi warga tetap saja antre'.split(' ').slice(0, 8).join(' '));
+});
+
+test('batasiLatar: satu latar maksimal dua kali', () => {
+  const daftar = ['jalan', 'warung_kopi', 'ruang_tamu', 'dapur', 'spbu', 'sekolah', 'pasar_tradisional', 'perumahan', 'kantor_kelurahan', 'loket_bank', 'studio_berita', 'ruang_rapat', 'gedung_dpr'];
+  const beats = ['warung_kopi', 'warung_kopi', 'warung_kopi', 'warung_kopi', 'spbu', 'warung_kopi'].map((bgId, i) => ({ bgId, narration: 'adegan ' + i }));
+  SP.batasiLatar(beats, daftar);
+  const hit = {};
+  beats.forEach((b) => { hit[b.bgId] = (hit[b.bgId] || 0) + 1; });
+  Object.keys(hit).forEach((k) => assert.ok(hit[k] <= 2, `${k} muncul ${hit[k]}x`));
+  assert.ok(!beats.some((b) => b.bgId === 'gedung_dpr'), 'DPR tidak dipakai sebagai pengganti');
+});
+
+test('terapkanCuaca: topik hujan -> semua adegan hujan; lainnya hanya yang menyebut', () => {
+  const a = [{ narration: 'Satu.' }, { narration: 'Dua.' }];
+  SP.terapkanCuaca(a, 'Sedia payung, Jakarta bakal hujan', '');
+  assert.deepEqual(a.map((b) => b.weather), ['hujan', 'hujan']);
+  const b = [{ narration: 'Satu.', weather: 'cerah' }, { narration: 'Tiba-tiba hujan deras.', weather: 'cerah' }];
+  SP.terapkanCuaca(b, 'Harga cabai naik', 'cabai mahal');
+  assert.deepEqual(b.map((x) => x.weather), ['cerah', 'hujan']);
 });

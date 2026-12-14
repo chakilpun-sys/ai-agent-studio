@@ -1,0 +1,1154 @@
+// ================= 1. KONFIGURASI DARI SCRIPT PROPERTIES =================
+function getConfig() {
+  const props = PropertiesService.getScriptProperties();
+  return {
+    sheetName: (props.getProperty('SHEET_NAME') || 'Antrean').trim(),
+    tgToken: (props.getProperty('TELEGRAM_BOT_TOKEN') || '').trim(),
+    tgChatId: (props.getProperty('TELEGRAM_CHAT_ID') || '').trim(),
+    tgApiUrl: (props.getProperty('TELEGRAM_API_URL') || 'https://api.telegram.org').trim().replace(/\/+$/, ''),
+    ytPrivacy: (props.getProperty('YT_PRIVACY') || 'public').trim().toLowerCase(),
+    fbPageId: (props.getProperty('FB_PAGE_ID') || '').trim(),
+    fbPageToken: (props.getProperty('FB_PAGE_TOKEN') || '').trim(),
+    webAppUrl: (props.getProperty('WEB_APP_URL') || '').trim(),
+    cloudApiKey: (props.getProperty('CLOUDINARY_API_KEY') || '').trim(),
+    cloudApiSecret: (props.getProperty('CLOUDINARY_API_SECRET') || '').trim()
+  };
+}
+
+// ================= 2. SETUP & SINKRONISASI KOLOM SHEET ===================
+function setupSheet() {
+  const cfg = getConfig();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ensureSheetReady(ss, cfg.sheetName);
+}
+
+function ensureSheetReady(ss, sheetName) {
+  let sheet = ss.getSheetByName(sheetName);
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+  }
+
+  const headers = [
+    'ID_Konten',
+    'Waktu_Masuk',
+    'Status',
+    'Judul',
+    'Deskripsi',
+    'Hashtags',
+    'Full_Caption',
+    'Video_URL',
+    'Durasi_Detik',
+    'Status_YT',
+    'Status_FB',
+    'Status_TT',
+    'Status_Cloud',
+    'Versi_Naskah',
+    'Suasana',
+    'Prioritas'
+  ];
+
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  } else {
+    const col12 = (sheet.getRange(1, 12).getValue() || '').toString().trim();
+    if (!col12) {
+      sheet.getRange(1, 12).setValue('Status_TT').setFontWeight('bold');
+    }
+    const col13 = (sheet.getRange(1, 13).getValue() || '').toString().trim();
+    if (!col13) {
+      sheet.getRange(1, 13).setValue('Status_Cloud').setFontWeight('bold');
+    }
+    const col14 = (sheet.getRange(1, 14).getValue() || '').toString().trim();
+    if (!col14) {
+      sheet.getRange(1, 14).setValue('Versi_Naskah').setFontWeight('bold');
+    }
+    const col15 = (sheet.getRange(1, 15).getValue() || '').toString().trim();
+    if (!col15) {
+      sheet.getRange(1, 15).setValue('Suasana').setFontWeight('bold');
+    }
+    const col16 = (sheet.getRange(1, 16).getValue() || '').toString().trim();
+    if (!col16) {
+      sheet.getRange(1, 16).setValue('Prioritas').setFontWeight('bold');
+    }
+  }
+  return sheet;
+}
+
+// ================= 3. PINTU MASUK WEBHOOK (STUDIO & TELEGRAM) ============
+function doPost(e) {
+  try {
+    if (!e || !e.postData || !e.postData.contents) {
+      return jsonResponse({ ok: false, error: 'Payload kosong' });
+    }
+
+    const cfg = getConfig();
+    const data = JSON.parse(e.postData.contents);
+
+    // Jalur A: Update masuk dari Bot Telegram
+    if (data.update_id !== undefined) {
+      handleTelegramUpdate(cfg, data);
+      return jsonResponse({ ok: true });
+    }
+
+    // Jalur B: Kiriman stok video baru dari AI Agent Studio
+    // Bila Script Property STUDIO_SECRET diisi, kiriman wajib membawa kode yang sama (field "rahasia").
+    const rahasiaSeharusnya = (PropertiesService.getScriptProperties().getProperty('STUDIO_SECRET') || '').trim();
+    if (rahasiaSeharusnya && String(data.rahasia || '') !== rahasiaSeharusnya) {
+      return jsonResponse({ ok: false, error: 'Kode rahasia studio salah atau belum diisi' });
+    }
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ensureSheetReady(ss, cfg.sheetName);
+
+    const now = new Date();
+    const waktuWIB = Utilities.formatDate(now, 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+    const idKonten = 'VID-' + Utilities.formatDate(now, 'Asia/Jakarta', 'yyyyMMdd-HHmmss');
+    const videoUrl = (data.videoUrl || '').toString().trim();
+    const cloudInit = videoUrl.indexOf('cloudinary.com') !== -1 ? 'TERSIMPAN' : '-';
+
+    const row = [
+      idKonten,
+      waktuWIB,
+      'ANTRI',
+      data.title || '',
+      data.description || '',
+      data.hashtags || '',
+      data.fullCaption || '',
+      videoUrl,
+      data.durationSec || 0,
+      'MENUNGGU',
+      'MENUNGGU',
+      'MENUNGGU',
+      cloudInit,
+      (data.versiNaskah || '').toString().slice(0, 40),
+      (data.suasana || '').toString().slice(0, 40)
+    ];
+
+    sheet.appendRow(row);
+
+    return jsonResponse({
+      ok: true,
+      id: idKonten,
+      status: 'ANTRI'
+    });
+  } catch (err) {
+    Logger.log('Error doPost: ' + err.message);
+    return jsonResponse({ ok: false, error: err.message });
+  }
+}
+
+// ================= 4. MESIN JADWAL HARIAN & AUTO-POST ====================
+// opsi (hanya dari menu Telegram): { manual: true, id: 'VID-...' (opsional) }
+// Pemicu jadwal 19.00 mengirim objek event, bukan opsi, jadi otomatis dianggap jadwal.
+function prosesJadwalHarian(opsi) {
+  const manual = !!(opsi && opsi.manual === true);
+  const idTarget = manual && opsi.id ? String(opsi.id).trim() : '';
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return { ok: false, msg: 'Proses lain sedang berjalan.' };
+
+  try {
+    const cfg = getConfig();
+    const hariIni = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+    const props = PropertiesService.getScriptProperties();
+
+    // Jadwal 19.00 dilewati kalau hari ini sudah ada "Post Sekarang" yang berhasil terbit.
+    if (!manual && props.getProperty('SKIP_JADWAL_TANGGAL') === hariIni) {
+      try { kirimPesanMenu(cfg, '⏭️ Jadwal 19.00 dilewati: hari ini sudah ada Post Sekarang. Besok jadwal jalan lagi.'); } catch (e0) {}
+      return { ok: false, msg: 'Jadwal 19.00 dilewati: hari ini sudah ada Post Sekarang.' };
+    }
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ensureSheetReady(ss, cfg.sheetName);
+
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { ok: false, msg: 'Stok antrean kosong.' };
+
+    const values = sheet.getRange(2, 1, lastRow - 1, 16).getValues();
+    let postResult = { ok: false, msg: 'Tidak ada video berstatus ANTRI.' };
+
+    // Kandidat: yang dipilih (Post ini) atau antrean berurutan (Utamakan dulu, lalu urutan masuk).
+    let kandidat = antriTerurut_(values).map(function (x) { return x.i; });
+    if (idTarget) {
+      kandidat = kandidat.filter(function (ix) { return (values[ix][0] || '').toString().trim() === idTarget; });
+      if (!kandidat.length) postResult = { ok: false, msg: 'Video ' + idTarget + ' tidak ada di antrean (mungkin sudah diposting atau dihapus).' };
+    }
+
+    for (let k = 0; k < kandidat.length; k++) {
+      const i = kandidat[k];
+      const row = values[i];
+      const status = (row[2] || '').toString().trim().toUpperCase();
+
+      if (status === 'ANTRI') {
+        const rowNumber = i + 2;
+        const idKonten = (row[0] || '').toString().trim();
+        const judul = (row[3] || '').toString().trim();
+        const deskripsi = (row[4] || '').toString().trim();
+        const hashtags = (row[5] || '').toString().trim();
+        const fullCaption = (row[6] || (judul + '\n\n' + deskripsi + '\n\n' + hashtags)).toString().trim();
+        const videoUrl = (row[7] || '').toString().trim();
+
+        if (!videoUrl) {
+          sheet.getRange(rowNumber, 3).setValue('ERROR');
+          sheet.getRange(rowNumber, 10).setValue('URL Video kosong');
+          postResult = { ok: false, msg: 'URL Video pada ' + idKonten + ' kosong.' };
+          break;
+        }
+
+        sheet.getRange(rowNumber, 3).setValue('PROSES');
+        SpreadsheetApp.flush();
+
+        // A. Upload YouTube Shorts
+        let ytResult = '';
+        let ytOk = false;
+        try {
+          ytResult = uploadKeYouTube(cfg, judul, deskripsi, hashtags, fullCaption, videoUrl, idKonten);
+          ytOk = true;
+        } catch (ytErr) {
+          ytResult = 'GAGAL: ' + ytErr.message;
+        }
+
+        // B. Upload Facebook Page
+        let fbResult = '';
+        let fbOk = false;
+        if (cfg.fbPageId && cfg.fbPageToken) {
+          try {
+            fbResult = uploadKeFacebook(cfg, fullCaption, videoUrl);
+            fbOk = true;
+          } catch (fbErr) {
+            fbResult = 'GAGAL: ' + fbErr.message;
+          }
+        } else {
+          fbResult = 'DILEWATI (Belum diset)';
+        }
+
+        // C. Kirim File Video MP4 Asli + Tombol Pelacak TikTok + Caption 1-Tap Copy
+        const tgOk = kirimBahanKeTelegram(cfg, idKonten, judul, fullCaption, videoUrl, ytResult, fbResult);
+
+        // D. Simpan Status Akhir ke Google Sheets (Cloudinary tetap disimpan sampai TikTok dikonfirmasi)
+        const finalStatus = (ytOk || fbOk) ? 'TERBIT' : 'ERROR';
+        sheet.getRange(rowNumber, 3).setValue(finalStatus);
+        sheet.getRange(rowNumber, 10).setValue(ytResult);
+        sheet.getRange(rowNumber, 11).setValue(fbResult);
+        sheet.getRange(rowNumber, 12).setValue(tgOk ? 'DIKIRIM_TG' : 'GAGAL_TG');
+
+        postResult = { ok: true, id: idKonten, status: finalStatus };
+        // Post manual yang berhasil terbit memakai jatah hari ini: jadwal 19.00 hari ini dilewati.
+        if (manual && finalStatus === 'TERBIT') props.setProperty('SKIP_JADWAL_TANGGAL', hariIni);
+        break;
+      }
+    }
+
+    // Jaring pengaman: sapu bersih file Cloudinary yang sudah TERBIT > 3 hari
+    bersihkanCloudinaryKadaluarsa(cfg, sheet);
+
+    return postResult;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Upload ke YouTube Shorts via YouTube Data API v3
+// Urutan antrean: yang ditandai "Utamakan" (kolom Prioritas, cap waktu terbaru dulu), lalu urutan masuk.
+function antriTerurut_(values) {
+  const a = [];
+  for (let i = 0; i < values.length; i++) {
+    const st = (values[i][2] || '').toString().trim().toUpperCase();
+    if (st === 'ANTRI') a.push({ i: i, p: Number(values[i][15]) || 0 });
+  }
+  a.sort(function (x, y) { return (y.p - x.p) || (x.i - y.i); });
+  return a;
+}
+
+// Hapus satu video ANTRI berdasarkan ID (sekalian hapus file di Cloudinary). Mengembalikan judulnya atau null.
+function hapusAntreanById_(cfg, idTarget) {
+  const sheet = ensureSheetReady(SpreadsheetApp.getActiveSpreadsheet(), cfg.sheetName);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return null;
+  const v = sheet.getRange(2, 1, lastRow - 1, 8).getValues();
+  for (let i = 0; i < v.length; i++) {
+    if ((v[i][0] || '').toString().trim() === idTarget && (v[i][2] || '').toString().trim().toUpperCase() === 'ANTRI') {
+      const judul = (v[i][3] || 'Tanpa Judul').toString();
+      try { hapusVideoCloudinary(cfg, (v[i][7] || '').toString().trim()); } catch (e) {}
+      sheet.deleteRow(i + 2);
+      return judul;
+    }
+  }
+  return null;
+}
+
+function utamakanAntrean_(cfg, idTarget) {
+  const sheet = ensureSheetReady(SpreadsheetApp.getActiveSpreadsheet(), cfg.sheetName);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return false;
+  const ids = sheet.getRange(2, 1, lastRow - 1, 3).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if ((ids[i][0] || '').toString().trim() === idTarget && (ids[i][2] || '').toString().trim().toUpperCase() === 'ANTRI') {
+      sheet.getRange(i + 2, 16).setValue(Date.now());
+      return true;
+    }
+  }
+  return false;
+}
+
+// Kirim daftar antrean dengan tombol "Post ini" dan "Utamakan" per video.
+function kirimDaftarAtur_(cfg) {
+  const sheet = ensureSheetReady(SpreadsheetApp.getActiveSpreadsheet(), cfg.sheetName);
+  const lastRow = sheet.getLastRow();
+  const values = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, 16).getValues();
+  const urut = antriTerurut_(values).slice(0, 8);
+  if (!urut.length) {
+    kirimPesanMenu(cfg, '📭 Antrean kosong. Kirim stok baru dari AI Agent Studio.');
+    return;
+  }
+  let teks = '📋 <b>ATUR ANTREAN</b>\nVideo paling atas tayang berikutnya.\n';
+  const tombol = [];
+  urut.forEach(function (x, n) {
+    const r = values[x.i];
+    const id = (r[0] || '').toString().trim();
+    teks += '\n' + (n + 1) + '. ' + (x.p ? '⭐ ' : '') + '<code>' + escapeHtml(id) + '</code>\n    ' +
+      escapeHtml((r[3] || 'Tanpa Judul').toString().substring(0, 60));
+    tombol.push([
+      { text: '🚀 Post ' + (n + 1), callback_data: 'post:' + id },
+      { text: '⬆️ Utama ' + (n + 1), callback_data: 'top:' + id },
+      { text: '🗑️ Hapus ' + (n + 1), callback_data: 'del:' + id }
+    ]);
+  });
+  teks += '\n\n<i>Post = tayang sekarang (jadwal 19.00 hari ini dilewati). Utama = jadi tayang berikutnya. Hapus = buang dari antrean (ada konfirmasi).</i>';
+  tgApiCall(cfg, 'sendMessage', {
+    chat_id: cfg.tgChatId, text: teks, parse_mode: 'HTML', disable_web_page_preview: true,
+    reply_markup: { inline_keyboard: tombol }
+  });
+}
+
+function uploadKeYouTube(cfg, judul, deskripsi, hashtags, fullCaption, videoUrl, idKonten) {
+  const cleanTitle = (judul || 'Video Baru').substring(0, 100);
+  let baseDesc = fullCaption || (deskripsi + '\n\n' + hashtags);
+  if (!/#shorts/i.test(baseDesc)) {
+    baseDesc += '\n\n#Shorts';
+  }
+
+  const tagMatches = (hashtags || '').match(/#[a-zA-Z0-9_]+/g) || [];
+  const tags = tagMatches.map(t => t.replace('#', '')).slice(0, 15);
+  if (!tags.some(t => t.toLowerCase() === 'shorts')) {
+    tags.push('Shorts');
+  }
+
+  const videoBlob = UrlFetchApp.fetch(videoUrl).getBlob().setName(idKonten + '.mp4');
+
+  const resource = {
+    snippet: {
+      title: cleanTitle,
+      description: baseDesc,
+      tags: tags,
+      categoryId: '24'
+    },
+    status: {
+      privacyStatus: cfg.ytPrivacy,
+      selfDeclaredMadeForKids: false
+    }
+  };
+
+  const inserted = YouTube.Videos.insert(resource, 'snippet,status', videoBlob);
+  return 'https://youtube.com/shorts/' + inserted.id;
+}
+
+// Upload ke Facebook Page via Graph API
+function uploadKeFacebook(cfg, fullCaption, videoUrl) {
+  const endpoint = 'https://graph.facebook.com/v21.0/' + encodeURIComponent(cfg.fbPageId) + '/videos';
+  const res = UrlFetchApp.fetch(endpoint, {
+    method: 'post',
+    muteHttpExceptions: true,
+    payload: {
+      file_url: videoUrl,
+      description: fullCaption,
+      access_token: cfg.fbPageToken
+    }
+  });
+
+  const json = JSON.parse(res.getContentText() || '{}');
+  if (json.id) {
+    return 'https://facebook.com/' + json.id;
+  }
+  const errMsg = (json.error && json.error.message) ? json.error.message : 'Respon FB tidak valid';
+  throw new Error(errMsg);
+}
+
+// Kirim File Video MP4 Asli + Tombol Konfirmasi TikTok + Caption 1-Tap Copy
+function kirimBahanKeTelegram(cfg, idKonten, judul, fullCaption, videoUrl, ytResult, fbResult) {
+  if (!cfg.tgToken || !cfg.tgChatId) return false;
+
+  const safeJudul = escapeHtml((judul || '').substring(0, 150));
+  const safeYt = escapeHtml((ytResult || '').substring(0, 150));
+  const safeFb = escapeHtml((fbResult || '').substring(0, 150));
+
+  const infoHtml =
+    '🎬 <b>JADWAL TAYANG STUDIO</b>\n' +
+    '🆔 <code>' + escapeHtml(idKonten) + '</code>\n' +
+    '📌 <b>Judul:</b> ' + safeJudul + '\n' +
+    '▶️ <b>YouTube:</b> ' + safeYt + '\n' +
+    '📘 <b>Facebook:</b> ' + safeFb + '\n\n' +
+    '👇 <i>Ketuk video di atas → titik tiga (⋮) → Bagikan ke TikTok, lalu konfirmasi di bawah (otomatis hapus file Cloudinary):</i>';
+
+  const inlineKb = {
+    inline_keyboard: [[
+      { text: '✅ Tandai TikTok Tayang', callback_data: 'tt_done:' + idKonten }
+    ]]
+  };
+
+  // Pesan 1: Unduh MP4 lalu kirim file video fisik ke Telegram
+  let sentVideo = false;
+  try {
+    const videoBlob = UrlFetchApp.fetch(videoUrl, { followRedirects: true })
+      .getBlob()
+      .setContentType('video/mp4')
+      .setName(idKonten + '.mp4');
+
+    const uploadUrl = cfg.tgApiUrl + '/bot' + cfg.tgToken + '/sendVideo';
+    const res = UrlFetchApp.fetch(uploadUrl, {
+      method: 'post',
+      muteHttpExceptions: true,
+      payload: {
+        chat_id: String(cfg.tgChatId),
+        video: videoBlob,
+        caption: infoHtml,
+        parse_mode: 'HTML',
+        supports_streaming: 'true',
+        reply_markup: JSON.stringify(inlineKb)
+      }
+    });
+    const jsonRes = JSON.parse(res.getContentText() || '{}');
+    sentVideo = Boolean(jsonRes.ok);
+  } catch (e) {
+    Logger.log('Gagal kirim file video TG: ' + e.message);
+  }
+
+  // Cadangan jika ukuran file > 50MB
+  if (!sentVideo) {
+    tgApiCall(cfg, 'sendMessage', {
+      chat_id: cfg.tgChatId,
+      text: infoHtml + '\n\n🔗 <b>Link MP4:</b> ' + escapeHtml(videoUrl),
+      parse_mode: 'HTML',
+      reply_markup: inlineKb
+    });
+  }
+
+  // Pesan 2: Caption & Tagar TikTok 1x ketuk langsung salin
+  tgApiCall(cfg, 'sendMessage', {
+    chat_id: cfg.tgChatId,
+    text: '📋 <b>Caption TikTok (ketuk teks di bawah untuk salin):</b>\n\n<code>' + escapeHtml(fullCaption) + '</code>',
+    parse_mode: 'HTML',
+    disable_web_page_preview: true,
+    reply_markup: getMainKeyboard()
+  });
+
+  return true;
+}
+
+// ================= 5. BOT INTERAKTIF 6 MENU & PELACAK TIKTOK =============
+function handleTelegramUpdate(cfg, update) {
+  if (!cfg.tgToken || !cfg.tgChatId) return;
+
+  // A. Penanganan Klik Tombol Inline (Konfirmasi TikTok Tayang + Auto-Hapus Cloudinary)
+  if (update.callback_query) {
+    const cb = update.callback_query;
+    const chatId = cb.message && cb.message.chat ? String(cb.message.chat.id) : '';
+    if (chatId !== String(cfg.tgChatId)) return;
+
+    const cbData = (cb.data || '').toString();
+    if (cbData.indexOf('tt_done:') === 0) {
+      const targetId = cbData.replace('tt_done:', '').trim();
+      const res = tandaiTikTokTerbit(cfg, targetId);
+
+      let toastText = '⚠️ ID Konten tidak ditemukan.';
+      if (res.found) {
+        toastText = res.cloudDeleted
+          ? '✅ TikTok TERBIT & Cloudinary dibersihkan!'
+          : '✅ TikTok ditandai TERBIT!';
+      }
+
+      tgApiCall(cfg, 'answerCallbackQuery', {
+        callback_query_id: cb.id,
+        text: toastText,
+        show_alert: false
+      });
+
+      if (res.found) {
+        const doneLabel = res.cloudDeleted
+          ? '🎉 TikTok Terbit & 🧹 Cloudinary Dibersihkan'
+          : '🎉 Sudah Tayang di TikTok (TERBIT)';
+
+        tgApiCall(cfg, 'editMessageReplyMarkup', {
+          chat_id: chatId,
+          message_id: cb.message.message_id,
+          reply_markup: {
+            inline_keyboard: [[
+              { text: doneLabel, callback_data: 'noop' }
+            ]]
+          }
+        });
+      }
+    } else if (cbData.indexOf('post:') === 0) {
+      const idPost = cbData.replace('post:', '').trim();
+      tgApiCall(cfg, 'answerCallbackQuery', { callback_query_id: cb.id, text: '⏳ Memproses ' + idPost, show_alert: false });
+      const hasil = prosesJadwalHarian({ manual: true, id: idPost });
+      if (!hasil.ok) kirimPesanMenu(cfg, '⚠️ ' + escapeHtml(hasil.msg));
+    } else if (cbData.indexOf('del:') === 0) {
+      const idDel = cbData.replace('del:', '').trim();
+      tgApiCall(cfg, 'answerCallbackQuery', { callback_query_id: cb.id });
+      tgApiCall(cfg, 'sendMessage', {
+        chat_id: cfg.tgChatId, parse_mode: 'HTML',
+        text: '🗑️ Yakin hapus <code>' + escapeHtml(idDel) + '</code> dari antrean? File videonya di Cloudinary ikut terhapus.',
+        reply_markup: { inline_keyboard: [[
+          { text: '✅ Ya, hapus', callback_data: 'delok:' + idDel },
+          { text: '↩️ Batal', callback_data: 'delno' }
+        ]] }
+      });
+    } else if (cbData.indexOf('delok:') === 0) {
+      const idOk = cbData.replace('delok:', '').trim();
+      const judulDel = hapusAntreanById_(cfg, idOk);
+      tgApiCall(cfg, 'answerCallbackQuery', { callback_query_id: cb.id, text: judulDel ? '🗑️ Terhapus' : '⚠️ Tidak ada di antrean', show_alert: false });
+      tgApiCall(cfg, 'editMessageReplyMarkup', { chat_id: chatId, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: judulDel ? '🗑️ Sudah dihapus' : '⚠️ Tidak ditemukan', callback_data: 'noop' }]] } });
+      kirimDaftarAtur_(cfg);
+    } else if (cbData === 'delno') {
+      tgApiCall(cfg, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'Dibatalkan' });
+      tgApiCall(cfg, 'editMessageReplyMarkup', { chat_id: chatId, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: '↩️ Dibatalkan', callback_data: 'noop' }]] } });
+    } else if (cbData.indexOf('top:') === 0) {
+      const idTop = cbData.replace('top:', '').trim();
+      const oke = utamakanAntrean_(cfg, idTop);
+      tgApiCall(cfg, 'answerCallbackQuery', { callback_query_id: cb.id, text: oke ? '⭐ Jadi tayang berikutnya' : '⚠️ Video tidak ada di antrean', show_alert: false });
+      if (oke) kirimDaftarAtur_(cfg);
+    } else {
+      tgApiCall(cfg, 'answerCallbackQuery', { callback_query_id: cb.id });
+    }
+    return;
+  }
+
+  // B. Penanganan Pesan / Tombol Menu 6 Perintah
+  if (!update.message || !update.message.text) return;
+  const chatId = String(update.message.chat.id);
+  if (chatId !== String(cfg.tgChatId)) return;
+
+  const text = update.message.text.trim();
+
+  if (text === '/stok' || text === '📦 Cek Stok') {
+    kirimPesanMenu(cfg, buatLaporanStok(cfg));
+  } else if (text === '/rekap' || text === '📊 Rekap Tayang') {
+    kirimPesanMenu(cfg, buatRekapTayang(cfg));
+  } else if (text === '/atur' || text === '📋 Atur Antrean') {
+    kirimDaftarAtur_(cfg);
+  } else if (text === '/post' || text === '🚀 Post Sekarang') {
+    kirimPesanMenu(cfg, '⏳ <i>Memproses 1 stok ANTRI teratas sekarang...</i>');
+    const hasil = prosesJadwalHarian({ manual: true });
+    if (!hasil.ok) {
+      kirimPesanMenu(cfg, '⚠️ ' + escapeHtml(hasil.msg));
+    }
+  } else if (text === '/retry' || text === '🔄 Reset Error') {
+    kirimPesanMenu(cfg, resetStatusError(cfg));
+  } else if (text === '/hapus' || text === '🗑️ Hapus Stok') {
+    // Menu lama diganti: hapus sekarang lewat tombol 🗑️ di Atur Antrean (bisa pilih yang mana saja).
+    kirimDaftarAtur_(cfg);
+  } else if (text === '/cek' || text === '⚙️ Status Sistem') {
+    kirimPesanMenu(cfg, cekStatusSistem(cfg));
+  } else {
+    kirimPesanMenu(
+      cfg,
+      '🤖 <b>Studio Auto-Post Bot Aktif</b>\nPilih menu di bawah untuk mengelola antrean & rekap tayangan:'
+    );
+  }
+}
+
+function buatLaporanStok(cfg) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ensureSheetReady(ss, cfg.sheetName);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return '📭 <b>Gudang Stok Kosong</b>\nBelum ada video yang masuk dari Studio.';
+
+  const values = sheet.getRange(2, 1, lastRow - 1, 16).getValues();
+  let antri = 0, terbit = 0, error = 0, proses = 0;
+  const antrianList = [];
+  const urutAntri = antriTerurut_(values);
+
+  urutAntri.slice(0, 3).forEach(function (x, n) {
+    antrianList.push(
+      (n + 1) + '. ' + (x.p ? '⭐ ' : '') + '<code>' + escapeHtml(values[x.i][0]) + '</code> — ' +
+      escapeHtml((values[x.i][3] || 'Tanpa Judul').toString().substring(0, 45))
+    );
+  });
+
+  for (let i = 0; i < values.length; i++) {
+    const st = (values[i][2] || '').toString().trim().toUpperCase();
+    if (st === 'ANTRI') {
+      antri++;
+    } else if (st === 'TERBIT') {
+      terbit++;
+    } else if (st === 'ERROR') {
+      error++;
+    } else if (st === 'PROSES') {
+      proses++;
+    }
+  }
+
+  let msg = '📦 <b>RINGKASAN STOK KONTEN</b>\n\n';
+  msg += '🟡 Antri Tayang: <b>' + antri + '</b> video\n';
+  msg += '🟢 Sudah Terbit: <b>' + terbit + '</b> video\n';
+  if (error > 0) msg += '🔴 Status Error: <b>' + error + '</b> video\n';
+  if (proses > 0) msg += '🟠 Sedang Proses: <b>' + proses + '</b> video\n';
+
+  if (antrianList.length > 0) {
+    const hariIni = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+    const dilewati = PropertiesService.getScriptProperties().getProperty('SKIP_JADWAL_TANGGAL') === hariIni;
+    msg += '\n⏭️ <b>Antrean Terdekat (' + (dilewati ? 'jadwal 19.00 hari ini dilewati, tayang besok' : 'Tayang 19.00 WIB') + '):</b>\n' + antrianList.join('\n');
+  } else {
+    msg += '\n💡 <i>Stok antrean habis, silakan kirim stok baru dari AI Agent Studio.</i>';
+  }
+  return msg;
+}
+
+function buatRekapTayang(cfg) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ensureSheetReady(ss, cfg.sheetName);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return '📊 <b>REKAP TAYANG</b>\nBelum ada data video di spreadsheet.';
+
+  const values = sheet.getRange(2, 1, lastRow - 1, 13).getValues();
+  const bulanIni = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM');
+
+  let totalTerbit = 0, terbitBulanIni = 0;
+  let ytSukses = 0, fbSukses = 0, ttSukses = 0, ttPending = 0, cloudCleaned = 0;
+  const riwayat = [];
+
+  for (let i = 0; i < values.length; i++) {
+    const st = (values[i][2] || '').toString().trim().toUpperCase();
+    const waktu = (values[i][1] || '').toString().trim();
+    const stYt = (values[i][9] || '').toString().trim();
+    const stFb = (values[i][10] || '').toString().trim();
+    const stTt = (values[i][11] || '').toString().trim().toUpperCase();
+    const stCloud = (values[i][12] || '').toString().trim().toUpperCase();
+
+    if (st === 'TERBIT') {
+      totalTerbit++;
+      if (waktu.indexOf(bulanIni) === 0) terbitBulanIni++;
+      riwayat.push({
+        judul: (values[i][3] || 'Tanpa Judul').toString().substring(0, 40),
+        yt: stYt.indexOf('http') === 0 ? stYt : ''
+      });
+    }
+
+    if (stYt.indexOf('http') === 0) ytSukses++;
+    if (stFb.indexOf('http') === 0) fbSukses++;
+    if (stTt === 'TERBIT') ttSukses++;
+    if (stTt === 'DIKIRIM_TG') ttPending++;
+    if (stCloud.indexOf('DIHAPUS') === 0) cloudCleaned++;
+  }
+
+  let msg = '📊 <b>REKAP PENAYANGAN KONTEN</b>\n\n';
+  msg += '🏆 Total Tayang Keseluruhan: <b>' + totalTerbit + '</b> video\n';
+  msg += '📅 Tayang Bulan Ini (' + bulanIni + '): <b>' + terbitBulanIni + '</b> video\n';
+  msg += '🧹 File Cloudinary Dibersihkan: <b>' + cloudCleaned + '</b> file\n\n';
+  msg += '<b>Rincian Per Platform:</b>\n';
+  msg += '▶️ YouTube Shorts: <b>' + ytSukses + '</b> tayang\n';
+  msg += '📘 Facebook Page: <b>' + fbSukses + '</b> tayang\n';
+  msg += '🎵 TikTok: <b>' + ttSukses + '</b> tayang';
+  if (ttPending > 0) {
+    msg += ' <i>(' + ttPending + ' belum ditandai tayang)</i>';
+  }
+
+  const last5 = riwayat.slice(-5).reverse();
+  if (last5.length > 0) {
+    msg += '\n\n🕒 <b>5 Tayangan Terakhir:</b>\n';
+    last5.forEach((item, idx) => {
+      msg += (idx + 1) + '. ' + escapeHtml(item.judul);
+      if (item.yt) msg += ' (<a href="' + escapeHtml(item.yt) + '">YT</a>)';
+      msg += '\n';
+    });
+  }
+
+  return msg;
+}
+
+function resetStatusError(cfg) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ensureSheetReady(ss, cfg.sheetName);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return '📭 Spreadsheet masih kosong.';
+
+  const values = sheet.getRange(2, 1, lastRow - 1, 13).getValues();
+  let count = 0;
+
+  for (let i = 0; i < values.length; i++) {
+    const st = (values[i][2] || '').toString().trim().toUpperCase();
+    if (st === 'ERROR' || st === 'PROSES') {
+      const r = i + 2;
+      sheet.getRange(r, 3).setValue('ANTRI');
+      sheet.getRange(r, 10).setValue('MENUNGGU');
+      sheet.getRange(r, 11).setValue('MENUNGGU');
+      sheet.getRange(r, 12).setValue('MENUNGGU');
+      count++;
+    }
+  }
+
+  if (count === 0) return '✅ Tidak ada baris ERROR atau macet yang perlu di-reset.';
+  return '🔄 Berhasil mereset <b>' + count + '</b> video kembali ke status <b>ANTRI</b>.';
+}
+
+function hapusStokTerbaru(cfg) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ensureSheetReady(ss, cfg.sheetName);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return '📭 Stok antrean kosong.';
+
+  const values = sheet.getRange(2, 1, lastRow - 1, 8).getValues();
+  for (let i = values.length - 1; i >= 0; i--) {
+    const st = (values[i][2] || '').toString().trim().toUpperCase();
+    if (st === 'ANTRI') {
+      const idDel = values[i][0];
+      const judulDel = values[i][3] || 'Tanpa Judul';
+      const urlDel = (values[i][7] || '').toString().trim();
+      hapusVideoCloudinary(cfg, urlDel);
+      sheet.deleteRow(i + 2);
+      return '🗑️ Antrean terbaru dihapus:\n<code>' + escapeHtml(idDel) + '</code> — ' + escapeHtml(judulDel);
+    }
+  }
+  return '⚠️ Tidak ada stok berstatus ANTRI yang bisa dihapus.';
+}
+
+function cekStatusSistem(cfg) {
+  const triggers = ScriptApp.getProjectTriggers();
+  const jadwalAktif = triggers.some(t => t.getHandlerFunction() === 'prosesJadwalHarian');
+  const cloudReady = Boolean(cfg.cloudApiKey && cfg.cloudApiSecret);
+
+  let msg = '⚙️ <b>STATUS SISTEM AUTO-POST</b>\n\n';
+  msg += '• <b>Bot Telegram:</b> ✅ Aktif\n';
+  msg += '• <b>YouTube Shorts:</b> ✅ Aktif (Privasi: <code>' + escapeHtml(cfg.ytPrivacy) + '</code>)\n';
+  msg += '• <b>Facebook Page:</b> ' + (cfg.fbPageId && cfg.fbPageToken ? '✅ Aktif' : '⏸️ Belum diisi di Script Properties') + '\n';
+  msg += '• <b>Cloudinary Auto-Hapus:</b> ' + (cloudReady ? '✅ Aktif (Hapus saat TikTok konfirmasi + batas 3 hari)' : '⏸️ Isi CLOUDINARY_API_KEY & SECRET') + '\n';
+  msg += '• <b>Jadwal 19.00 WIB:</b> ' + (jadwalAktif ? '✅ Terpasang Otomatis' : '⚠️ Belum aktif (jalankan pasangJadwalJam19)') + '\n';
+  return msg;
+}
+
+function tandaiTikTokTerbit(cfg, targetId) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ensureSheetReady(ss, cfg.sheetName);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { found: false, cloudDeleted: false };
+
+  const rows = sheet.getRange(2, 1, lastRow - 1, 13).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if ((rows[i][0] || '').toString().trim() === targetId) {
+      const rowNum = i + 2;
+      const videoUrl = (rows[i][7] || '').toString().trim();
+      const cloudStatus = (rows[i][12] || '').toString().trim().toUpperCase();
+
+      sheet.getRange(rowNum, 12).setValue('TERBIT');
+
+      let cloudDeleted = cloudStatus.indexOf('DIHAPUS') === 0;
+      if (!cloudDeleted && videoUrl) {
+        const delRes = hapusVideoCloudinary(cfg, videoUrl);
+        if (delRes.ok) {
+          sheet.getRange(rowNum, 13).setValue('DIHAPUS');
+          cloudDeleted = true;
+        } else if (delRes.skipped) {
+          sheet.getRange(rowNum, 13).setValue('BELUM_SET_API');
+        } else {
+          sheet.getRange(rowNum, 13).setValue('GAGAL_HAPUS');
+        }
+      }
+
+      return { found: true, cloudDeleted: cloudDeleted };
+    }
+  }
+  return { found: false, cloudDeleted: false };
+}
+
+// ================= 6. PEMBERSIH OTOMATIS CLOUDINARY ======================
+function parseCloudinaryVideoUrl(videoUrl) {
+  const url = (videoUrl || '').toString().trim();
+  const match = url.match(/https?:\/\/res\.cloudinary\.com\/([^\/]+)\/video\/upload\/(?:v\d+\/)?(.+?)\.[a-zA-Z0-9]+(?:\?.*)?$/i);
+  if (!match) return null;
+  return {
+    cloudName: decodeURIComponent(match[1]),
+    publicId: decodeURIComponent(match[2])
+  };
+}
+
+function sha1Hex(str) {
+  const rawBytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_1,
+    str,
+    Utilities.Charset.UTF_8
+  );
+  return rawBytes.map(function(b) {
+    const v = (b < 0) ? b + 256 : b;
+    return ('0' + v.toString(16)).slice(-2);
+  }).join('');
+}
+
+function hapusVideoCloudinary(cfg, videoUrl) {
+  const parsed = parseCloudinaryVideoUrl(videoUrl);
+  if (!parsed) {
+    return { ok: false, skipped: true, msg: 'Bukan URL video Cloudinary' };
+  }
+  if (!cfg.cloudApiKey || !cfg.cloudApiSecret) {
+    return { ok: false, skipped: true, msg: 'API Key/Secret Cloudinary belum diisi' };
+  }
+
+  try {
+    const timestamp = Math.floor(Date.now() / 1000);
+    const strToSign = 'public_id=' + parsed.publicId + '&timestamp=' + timestamp + cfg.cloudApiSecret;
+    const signature = sha1Hex(strToSign);
+
+    const endpoint = 'https://api.cloudinary.com/v1_1/' + encodeURIComponent(parsed.cloudName) + '/video/destroy';
+    const res = UrlFetchApp.fetch(endpoint, {
+      method: 'post',
+      muteHttpExceptions: true,
+      payload: {
+        public_id: parsed.publicId,
+        api_key: cfg.cloudApiKey,
+        timestamp: String(timestamp),
+        signature: signature
+      }
+    });
+
+    const json = JSON.parse(res.getContentText() || '{}');
+    if (json.result === 'ok' || json.result === 'not found') {
+      return { ok: true, skipped: false, msg: json.result };
+    }
+    const errMsg = (json.error && json.error.message) ? json.error.message : (json.result || 'Gagal hapus');
+    Logger.log('Cloudinary destroy gagal: ' + errMsg);
+    return { ok: false, skipped: false, msg: errMsg };
+  } catch (err) {
+    Logger.log('Error hapusVideoCloudinary: ' + err.message);
+    return { ok: false, skipped: false, msg: err.message };
+  }
+}
+
+function parseWaktuWIB(val) {
+  if (val instanceof Date) return val;
+  const s = (val || '').toString().trim();
+  if (!s) return null;
+  const d = new Date(s.replace(' ', 'T') + '+07:00');
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function bersihkanCloudinaryKadaluarsa(cfg, sheet) {
+  if (!cfg.cloudApiKey || !cfg.cloudApiSecret) return;
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+
+  const nowMs = Date.now();
+  const batasMs = 3 * 24 * 60 * 60 * 1000; // 3 hari
+  const rows = sheet.getRange(2, 1, lastRow - 1, 13).getValues();
+
+  for (let i = 0; i < rows.length; i++) {
+    const st = (rows[i][2] || '').toString().trim().toUpperCase();
+    const videoUrl = (rows[i][7] || '').toString().trim();
+    const cloudSt = (rows[i][12] || '').toString().trim().toUpperCase();
+
+    if (st === 'TERBIT' && videoUrl && cloudSt.indexOf('DIHAPUS') !== 0) {
+      const tMasuk = parseWaktuWIB(rows[i][1]);
+      if (tMasuk && (nowMs - tMasuk.getTime()) > batasMs) {
+        const delRes = hapusVideoCloudinary(cfg, videoUrl);
+        if (delRes.ok) {
+          sheet.getRange(i + 2, 13).setValue('DIHAPUS_AUTO_3H');
+        }
+      }
+    }
+  }
+}
+
+// ================= 7. FUNGSI AKTIVASI & JADWAL (JALANKAN 1X) ==============
+function aktifkanBotTelegram() {
+  const cfg = getConfig();
+  if (!cfg.tgToken || !cfg.tgChatId || !cfg.webAppUrl) {
+    throw new Error('Pastikan TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, dan WEB_APP_URL sudah diisi di Script Properties!');
+  }
+
+  const whRes = tgApiCall(cfg, 'setWebhook', {
+    url: cfg.webAppUrl,
+    allowed_updates: ['message', 'callback_query']
+  });
+  Logger.log('setWebhook: ' + JSON.stringify(whRes));
+
+  tgApiCall(cfg, 'setMyCommands', {
+    commands: [
+      { command: 'stok', description: 'Cek sisa stok & antrean terdekat' },
+      { command: 'rekap', description: 'Rekap total tayangan YT, FB & TikTok' },
+      { command: 'post', description: 'Terbitkan 1 video antrean sekarang' },
+      { command: 'atur', description: 'Atur antrean: post, utamakan, atau hapus per video' },
+      { command: 'retry', description: 'Reset video ERROR kembali ke ANTRI' },
+      { command: 'cek', description: 'Cek status koneksi & jadwal 19.00 WIB' }
+    ]
+  });
+
+  kirimPesanMenu(
+    cfg,
+    '✅ <b>Bot Interaktif Studio Berhasil Diaktifkan!</b>\n\n' +
+    'Gunakan tombol di bawah untuk memantau stok, mengatur antrean, melihat rekap tayang, atau konfirmasi posting TikTok.'
+  );
+}
+
+function pasangJadwalJam19() {
+  const triggers = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === 'prosesJadwalHarian') {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+
+  ScriptApp.newTrigger('prosesJadwalHarian')
+    .timeBased()
+    .everyDays(1)
+    .atHour(19)
+    .inTimezone('Asia/Jakarta')
+    .create();
+}
+
+// ================= 8. HELPER TELEGRAM & RESPONSE =========================
+function getMainKeyboard() {
+  return {
+    keyboard: [
+      ['📦 Cek Stok', '📊 Rekap Tayang'],
+      ['🚀 Post Sekarang', '📋 Atur Antrean'],
+      ['🔄 Reset Error', '⚙️ Status Sistem']
+    ],
+    resize_keyboard: true,
+    is_persistent: true
+  };
+}
+
+function kirimPesanMenu(cfg, htmlText) {
+  return tgApiCall(cfg, 'sendMessage', {
+    chat_id: cfg.tgChatId,
+    text: htmlText,
+    parse_mode: 'HTML',
+    disable_web_page_preview: true,
+    reply_markup: getMainKeyboard()
+  });
+}
+
+function tgApiCall(cfg, method, payloadObj) {
+  const url = cfg.tgApiUrl + '/bot' + cfg.tgToken + '/' + method;
+  const res = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    muteHttpExceptions: true,
+    payload: JSON.stringify(payloadObj)
+  });
+  return JSON.parse(res.getContentText() || '{}');
+}
+
+function escapeHtml(str) {
+  return (str || '').toString()
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+// ================= 9. BERITA TERKINI + PERINGKAT KEVIRALAN (STUDIO v7) ===
+// Dipanggil lewat ?aksi=berita. Urutan: skor tinggi dulu.
+// Skor = jumlah media yang memberitakan hal serupa + cocok dengan Google Trends
+//        + kesegaran + kata mendesak - seremonial/olahraga.
+var SUMBER_BERITA = [
+  { nama: 'Antara', url: 'https://www.antaranews.com/rss/terkini.xml' },
+  { nama: 'CNBC Indonesia', url: 'https://www.cnbcindonesia.com/news/rss' },
+  { nama: 'Google News', url: 'https://news.google.com/rss?hl=id&gl=ID&ceid=ID:id' }
+];
+var URL_TREN = 'https://trends.google.com/trending/rss?geo=ID';
+var MAKS_PER_SUMBER = 12;
+var MAKS_HASIL = 12;
+
+var STOPWORD_ = ('yang dan di ke dari untuk pada dengan ini itu akan juga atau oleh telah sudah ada tidak bisa jadi saat usai hari ' +
+  'setelah sebagai dalam para karena kata lebih hingga antara baru warga kini bakal soal pun lagi tak dua tiga empat lima ' +
+  'enam tujuh delapan sembilan sepuluh ribu juta miliar persen rupiah indonesia').split(' ');
+var RE_MENDESAK_ = /(anjlok|ambruk|melonjak|meroket|rusuh|ricuh|bentrok|kebakaran|banjir|gempa|longsor|viral|heboh|darurat|ditangkap|tersangka|korban|tewas|naik|turun|mahal|langka|harga|demo|protes|pecat|phk|tarif|pajak|bbm|subsidi|blokir|bocor|peretasan|hoaks|dicabut|resmi)/i;
+var RE_SEREMONIAL_ = /(peresmian|meresmikan|ulang tahun|hut |upacara|pelantikan|silaturahmi|kunjungi|kunjungan|studi banding|menghadiri|rapat koordinasi|sosialisasi|penghargaan|piala|liga |klasemen|skor |pertandingan|gol |timnas|bulu tangkis|moto ?gp|formula 1|sea games|olimpiade)/i;
+var RE_SENSITIF_ = /(rusuh|ricuh|bentrok|korban|tewas|meninggal|buli|bully|perundungan|pelecehan|pencabulan|pembunuhan|bunuh diri|teroris|bom|sara|agama|papua|gempa|banjir|longsor|kecelakaan|kebakaran|perang|pengungsi|kekerasan|penembakan|penculikan)/i;
+
+function kataKunci_(judul) {
+  var seen = {};
+  var out = [];
+  String(judul || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).forEach(function (w) {
+    if (w.length < 4 || STOPWORD_.indexOf(w) !== -1 || /^\d+$/.test(w) || seen[w]) return;
+    seen[w] = 1; out.push(w);
+  });
+  return out;
+}
+
+function irisan_(a, b) {
+  var n = 0;
+  for (var i = 0; i < a.length; i++) if (b.indexOf(a[i]) !== -1) n++;
+  return n;
+}
+
+// Fungsi murni (tanpa API Google) supaya mudah diuji.
+// items: [{judul, ringkas, sumber, waktu (ms atau 0)}], tren: [{judul, trafik (angka)}]
+function peringkatBerita_(items, tren, sekarang) {
+  sekarang = sekarang || Date.now();
+  items.forEach(function (it) { it.kk = kataKunci_(it.judul); });
+  tren = (tren || []).map(function (t) { return { judul: t.judul, trafik: t.trafik || 0, kk: kataKunci_(t.judul) }; });
+
+  items.forEach(function (it) {
+    // 1. berapa sumber BERBEDA membahas hal serupa (>=2 kata kunci sama)
+    var sumberSama = {};
+    sumberSama[it.sumber] = 1;
+    items.forEach(function (o) {
+      if (o !== it && o.sumber !== it.sumber && irisan_(it.kk, o.kk) >= 2) sumberSama[o.sumber] = 1;
+    });
+    it.sumberJumlah = Object.keys(sumberSama).length;
+
+    // 2. cocok dengan topik yang sedang naik di Google Trends
+    var trafik = 0;
+    tren.forEach(function (t) {
+      var perlu = t.kk.length <= 1 ? 1 : 2;
+      if (t.kk.length && irisan_(t.kk, it.kk) >= perlu && t.trafik > trafik) trafik = t.trafik;
+    });
+    it.trafik = trafik;
+
+    var skor = 0;
+    skor += Math.min(it.sumberJumlah - 1, 3) * 18;
+    if (trafik > 0) skor += trafik >= 100000 ? 40 : trafik >= 20000 ? 32 : trafik >= 5000 ? 24 : 16;
+    if (it.waktu) {
+      var jam = (sekarang - it.waktu) / 3600000;
+      skor += jam < 3 ? 15 : jam < 8 ? 9 : jam < 24 ? 4 : 0;
+    }
+    if (RE_MENDESAK_.test(it.judul)) skor += 12;
+    if (RE_SEREMONIAL_.test(it.judul)) skor -= 30;
+    it.skor = Math.max(0, Math.round(skor));
+    it.sensitif = RE_SENSITIF_.test(it.judul + ' ' + (it.ringkas || ''));
+  });
+
+  items.sort(function (a, b) { return b.skor - a.skor; });
+
+  // buang kembaran: berita yang sama dari sumber lain cukup tampil sekali
+  var hasil = [];
+  items.forEach(function (it) {
+    for (var i = 0; i < hasil.length; i++) if (irisan_(it.kk, hasil[i].kk) >= 3) return;
+    hasil.push(it);
+  });
+  return hasil;
+}
+
+function ambilTren_() {
+  var tren = [];
+  try {
+    var res = UrlFetchApp.fetch(URL_TREN, { muteHttpExceptions: true, followRedirects: true,
+      headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' } });
+    if (res.getResponseCode() !== 200) return { tren: tren, info: 'Trends: HTTP ' + res.getResponseCode() };
+    var teks = res.getContentText().replace(/^[\s﻿]+/, '');
+    var channel = XmlService.parse(teks).getRootElement().getChild('channel');
+    if (!channel) return { tren: tren, info: 'Trends: bukan RSS' };
+    channel.getChildren('item').forEach(function (it) {
+      var judul = bersih_(it.getChildText('title'));
+      var traf = 0;
+      it.getChildren().forEach(function (c) {
+        if (c.getName() === 'approx_traffic') traf = parseInt(String(c.getText()).replace(/[^0-9]/g, ''), 10) || 0;
+      });
+      if (judul) tren.push({ judul: judul, trafik: traf });
+    });
+    return { tren: tren, info: 'Trends: ' + tren.length + ' topik' };
+  } catch (err) {
+    return { tren: tren, info: 'Trends: ' + String(err.message).slice(0, 60) };
+  }
+}
+
+function kumpulBerita_() {
+  var items = [];
+  var detail = [];
+  SUMBER_BERITA.forEach(function (s) {
+    try {
+      var res = UrlFetchApp.fetch(s.url, {
+        muteHttpExceptions: true,
+        followRedirects: true,
+        headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', 'Accept': 'application/rss+xml, application/xml, text/xml, */*' }
+      });
+      var kode = res.getResponseCode();
+      if (kode !== 200) { detail.push(s.nama + ': HTTP ' + kode); return; }
+      var teks = res.getContentText().replace(/^[\s﻿]+/, '');
+      var channel = XmlService.parse(teks).getRootElement().getChild('channel');
+      if (!channel) { detail.push(s.nama + ': bukan RSS'); return; }
+      var daftar = channel.getChildren('item').slice(0, MAKS_PER_SUMBER);
+      daftar.forEach(function (it) {
+        var judul = bersih_(it.getChildText('title'));
+        if (!judul) return;
+        var sumber = s.nama;
+        if (s.nama === 'Google News') {
+          var m = judul.match(/^(.*) - ([^-]+)$/);
+          if (m) { judul = m[1]; sumber = m[2].trim(); }
+        }
+        var ringkas = bersih_(it.getChildText('description'));
+        if (ringkas.indexOf(judul) === 0 || ringkas.length < 20) ringkas = '';
+        var waktu = 0;
+        try { var d = new Date(it.getChildText('pubDate')); if (!isNaN(d.getTime())) waktu = d.getTime(); } catch (e1) {}
+        items.push({ judul: judul, ringkas: ringkas.slice(0, 200), sumber: sumber, waktu: waktu });
+      });
+      detail.push(s.nama + ': ' + daftar.length + ' berita');
+    } catch (err) {
+      detail.push(s.nama + ': ' + String(err.message).slice(0, 80));
+    }
+  });
+  if (!items.length) return { ok: false, pesan: 'semua sumber berita gagal dibaca', detail: detail };
+
+  var t = ambilTren_();
+  detail.push(t.info);
+  var urut = peringkatBerita_(items, t.tren, Date.now()).slice(0, MAKS_HASIL).map(function (it) {
+    return { judul: it.judul, ringkas: it.ringkas, sumber: it.sumber, skor: it.skor,
+      sumberJumlah: it.sumberJumlah, trafik: it.trafik, sensitif: it.sensitif, panas: it.skor >= 45 };
+  });
+  return { ok: true, items: urut, detail: detail };
+}
+
+var KUNCI_BERITA = 'BERITA_CACHE';
+
+// Jalankan lewat editor (Run) atau jadwal: ambil RSS lalu simpan hasilnya.
+function segarkanBerita() {
+  var out = kumpulBerita_();
+  if (out.ok) {
+    PropertiesService.getScriptProperties().setProperty(KUNCI_BERITA, JSON.stringify({ t: Date.now(), out: out }));
+  }
+  Logger.log(JSON.stringify(out.detail));
+  return out;
+}
+
+// Dipanggil web app: baca simpanan; kalau kosong/lama, coba ambil langsung.
+function ambilBerita_() {
+  var out = null;
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty(KUNCI_BERITA);
+    if (raw) {
+      var c = JSON.parse(raw);
+      if (c && c.out && c.out.ok) { out = c.out; out.disimpan = new Date(c.t).toISOString(); }
+    }
+  } catch (err) {}
+  if (!out) {
+    out = kumpulBerita_();
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Jalankan 1x manual: segarkan berita otomatis tiap 3 jam.
+function pasangJadwalBerita() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'segarkanBerita') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('segarkanBerita').timeBased().everyHours(3).create();
+}
+
+function bersih_(t) {
+  return String(t || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+}
+
+function doGet(e) {
+  if (e && e.parameter && e.parameter.aksi === 'berita') return ambilBerita_();
+  return jsonResponse({
+    ok: true,
+    service: 'AutoPost Studio Bridge v2G (Atur Antrean + Post/Utama/Hapus Pilihan + Auto-Clean Cloudinary + YT + FB + TT)',
+    status: 'Aktif'
+  });
+}
+
+function jsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}

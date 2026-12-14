@@ -125,14 +125,23 @@
     c.font = '900 78px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     const maxW = 640;
     const kata = teks.split(/\s+/);
-    const baris = [];
-    let cur = '';
-    kata.forEach((k) => {
-      const tes = cur ? cur + ' ' + k : k;
-      if (c.measureText(tes).width > maxW && cur) { baris.push(cur); cur = k; } else { cur = tes; }
-    });
-    if (cur) baris.push(cur);
-    const lh = 88;
+    const bungkus = () => {
+      const out = [];
+      let cur = '';
+      kata.forEach((k) => {
+        const tes = cur ? cur + ' ' + k : k;
+        if (c.measureText(tes).width > maxW && cur) { out.push(cur); cur = k; } else { cur = tes; }
+      });
+      if (cur) out.push(cur);
+      return out;
+    };
+    let baris = bungkus();
+    let lh = 88;
+    if (baris.length > 4) {
+      c.font = '900 62px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      baris = bungkus();
+      lh = 70;
+    }
     const y0 = -((baris.length - 1) * lh) / 2;
     baris.forEach((b, i) => {
       const y = y0 + i * lh;

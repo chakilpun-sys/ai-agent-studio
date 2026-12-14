@@ -467,7 +467,7 @@
   <div class="container">
     <header>
       <div class="brand">
-        <span class="brand-badge" id="brandBadge">STUDIO v7.0 beta9</span>
+        <span class="brand-badge" id="brandBadge">STUDIO v7.0 beta10</span>
         <h1>AI Agent Video Studio</h1>
       </div>
       <button type="button" class="btn-ghost" id="btnResetDraft" style="padding: 6px 10px; font-size: 11px;">🗑️ Reset Draft</button>
@@ -637,6 +637,10 @@
           <label for="webhookUrlInput">URL Webhook (Apps Script) — juga sumber berita</label>
           <input type="text" id="webhookUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
         </div>
+        <div class="field-group">
+          <label for="webhookSecretInput">Kode Rahasia Webhook (opsional, samakan dengan STUDIO_SECRET di Apps Script)</label>
+          <input type="password" id="webhookSecretInput" autocomplete="off" placeholder="kosongkan bila belum dipakai" />
+        </div>
         <button type="button" class="btn-success" id="btnSaveSettings" style="width: 100%; margin-top: 10px;">
           💾 Simpan Pengaturan
         </button>
@@ -657,7 +661,7 @@
   <script src="adegan.js"></script>
   <script>
     const APP_VERSION = 'v7.0';
-    const APP_BUILD = 'beta9'; // samakan dengan CACHE_NAME di sw.js
+    const APP_BUILD = 'beta10'; // samakan dengan CACHE_NAME di sw.js
     try {
       if (window.caches && caches.keys) {
         caches.keys().then((ks) => {
@@ -717,6 +721,7 @@
     const cloudNameInput = document.getElementById('cloudNameInput');
     const uploadPresetInput = document.getElementById('uploadPresetInput');
     const webhookUrlInput = document.getElementById('webhookUrlInput');
+    const webhookSecretInput = document.getElementById('webhookSecretInput');
 
     // Storage Keys
     const LS_SETTINGS = 'ai_studio_v6_settings';
@@ -951,6 +956,7 @@
         if (s.cloudName) cloudNameInput.value = s.cloudName;
         if (s.uploadPreset) uploadPresetInput.value = s.uploadPreset;
         if (s.webhookUrl) webhookUrlInput.value = s.webhookUrl;
+        if (s.webhookSecret) webhookSecretInput.value = s.webhookSecret;
 
         const p = JSON.parse(localStorage.getItem(LS_PREFS) || '{}');
         if (p.theme) themeSelect.value = p.theme;
@@ -992,7 +998,8 @@
         apiKey: apiKeyInput.value.trim(),
         cloudName: cloudNameInput.value.trim(),
         uploadPreset: uploadPresetInput.value.trim(),
-        webhookUrl: webhookUrlInput.value.trim()
+        webhookUrl: webhookUrlInput.value.trim(),
+        webhookSecret: webhookSecretInput.value.trim()
       };
       localStorage.setItem(LS_SETTINGS, JSON.stringify(settings));
       setStatus('✅ Pengaturan API, Cloudinary, dan Webhook berhasil disimpan.', 'ok');
@@ -2995,6 +3002,8 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
             versiNaskah: currentProject.versiPrompt || '',
             suasana: currentProject.suasana || ''
           };
+          const rahasia = webhookSecretInput.value.trim();
+          if (rahasia) payload.rahasia = rahasia;
 
           const hookRes = await fetch(webhookUrl, {
             method: 'POST',
