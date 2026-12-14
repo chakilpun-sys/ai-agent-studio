@@ -1218,6 +1218,31 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
 }`;
     }
 
+    // ---- Tahan layar tetap menyala saat meracik/merekam/mengunggah (Wake Lock) ----
+    let layarLock = null;
+    let layarDiminta = false;
+    let layarTimer = null;
+    async function pasangLayarLock() {
+      try {
+        if (!layarDiminta || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+        if (layarLock && !layarLock.released) return;
+        layarLock = await navigator.wakeLock.request('screen');
+      } catch (_) { /* tidak didukung / ditolak: diam saja */ }
+    }
+    function tahanLayar() {
+      layarDiminta = true;
+      clearTimeout(layarTimer);
+      layarTimer = setTimeout(lepasLayar, 10 * 60 * 1000); // pengaman: lepas otomatis setelah 10 menit
+      pasangLayarLock();
+    }
+    function lepasLayar() {
+      layarDiminta = false;
+      clearTimeout(layarTimer);
+      try { if (layarLock) layarLock.release(); } catch (_) {}
+      layarLock = null;
+    }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pasangLayarLock(); });
+
     document.getElementById('btnGenerate').addEventListener('click', async () => {
       const topic = topicInput.value.trim();
       const apiKey = apiKeyInput.value.trim();
@@ -1237,6 +1262,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       reviewCard.style.display = 'none';
       const btnGen = document.getElementById('btnGenerate');
       btnGen.disabled = true;
+      tahanLayar();
 
       try {
         if (rigError) throw new Error('Mesin karakter gagal dimuat: ' + rigError);
@@ -1257,6 +1283,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         setStatus(`❌ Gagal meracik: ${err.message}`, 'err');
       } finally {
         btnGen.disabled = false;
+        lepasLayar();
       }
     });
 
@@ -2891,6 +2918,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       stopPlayback();
       const ready = await ensureAudioReady();
       if (!ready) return;
+      tahanLayar();
 
       const sendToCloudAndWebhook = async (videoBlob, durationSec) => {
         try {
@@ -2938,10 +2966,19 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
           if (!hookRes.ok) {
             throw new Error(`Webhook HTTP ${hookRes.status}`);
           }
+          // Apps Script selalu menjawab 200; baca isinya supaya error asli tidak lolos.
+          let balasan = null;
+          try { balasan = await hookRes.json(); } catch (_) { balasan = null; }
+          if (!balasan || balasan.ok !== true) {
+            const sebab = balasan && balasan.error ? balasan.error : 'jawaban bukan dari skrip AutoPost (periksa URL Webhook dan deploy "Versi baru")';
+            throw new Error(`Webhook menolak: ${sebab}`);
+          }
 
-          setStatus(`✅ Sukses! Video (${sizeMb} MB) terunggah ke Cloudinary & data terkirim ke Webhook!`, 'ok');
+          setStatus(`✅ Sukses! Video (${sizeMb} MB) terunggah ke Cloudinary & masuk antrean (${balasan.id || 'ANTRI'}).`, 'ok');
         } catch (err) {
           setStatus(`❌ Gagal Auto-Post: ${err.message}`, 'err');
+        } finally {
+          lepasLayar();
         }
       };
 
