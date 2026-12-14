@@ -467,7 +467,7 @@
   <div class="container">
     <header>
       <div class="brand">
-        <span class="brand-badge" id="brandBadge">STUDIO v7.0 beta8</span>
+        <span class="brand-badge" id="brandBadge">STUDIO v7.0 beta9</span>
         <h1>AI Agent Video Studio</h1>
       </div>
       <button type="button" class="btn-ghost" id="btnResetDraft" style="padding: 6px 10px; font-size: 11px;">🗑️ Reset Draft</button>
@@ -657,7 +657,7 @@
   <script src="adegan.js"></script>
   <script>
     const APP_VERSION = 'v7.0';
-    const APP_BUILD = 'beta8'; // samakan dengan CACHE_NAME di sw.js
+    const APP_BUILD = 'beta9'; // samakan dengan CACHE_NAME di sw.js
     try {
       if (window.caches && caches.keys) {
         caches.keys().then((ks) => {
@@ -676,8 +676,8 @@
     // Automatic Phone-Optimized Audio Levels (No Manual Sliders)
     const AUTO_AUDIO = {
       voice: 1.0,
-      bgmBase: 0.48,     // 48% during pauses, ducks smoothly to ~22% during narration
-      bgmDuckMult: 0.46,
+      bgmBase: 0.9,      // level BGM saat jeda; turun ke bgmBase x bgmDuckMult saat narator bicara
+      bgmDuckMult: 0.5,
       sfx: 1.25          // 125% punchy SFX on transitions & callouts
     };
 
@@ -1782,7 +1782,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       o2.frequency.setValueAtTime(210, t);
       o2.frequency.exponentialRampToValueAtTime(110, t + 0.06);
       e2.gain.setValueAtTime(0.0001, t);
-      e2.gain.exponentialRampToValueAtTime(0.35 * g, t + 0.004);
+      e2.gain.exponentialRampToValueAtTime(0.6 * g, t + 0.004);
       e2.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
       o2.connect(e2); e2.connect(S.dest);
       o2.start(t); o2.stop(t + 0.1);
@@ -1808,7 +1808,7 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
     }
 
     function bgmHat(S, t, g) {
-      bgmNoise(S, t, 0.035, 'highpass', 7500, 0.7, 0.16 * g, 0.001);
+      bgmNoise(S, t, 0.04, 'highpass', 6500, 0.7, 0.3 * g, 0.001);
     }
 
     function bgmChord(S, midis, t, dur, style, g) {
@@ -1819,10 +1819,10 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         lp.type = 'lowpass';
         const e = c.createGain();
         let types; let peak; let rel; let cutoff;
-        if (style === 'epiano') { types = ['sine', 'triangle']; peak = 0.11; rel = Math.min(dur, 1.1); cutoff = 2200; }
-        else if (style === 'pluck') { types = ['triangle']; peak = 0.13; rel = 0.3; cutoff = 2800; }
-        else if (style === 'stab') { types = ['sawtooth']; peak = 0.06; rel = 0.18; cutoff = 1500; }
-        else { types = ['triangle', 'triangle']; peak = 0.085; rel = dur; cutoff = 950; }
+        if (style === 'epiano') { types = ['sine', 'triangle']; peak = 0.17; rel = Math.min(dur, 1.1); cutoff = 2800; }
+        else if (style === 'pluck') { types = ['triangle']; peak = 0.2; rel = 0.3; cutoff = 3400; }
+        else if (style === 'stab') { types = ['sawtooth']; peak = 0.095; rel = 0.18; cutoff = 1900; }
+        else { types = ['triangle', 'triangle']; peak = 0.125; rel = dur; cutoff = 1300; }
         lp.frequency.value = cutoff;
         const att = style === 'pad' ? 0.35 : 0.008;
         e.gain.setValueAtTime(0.0001, t);
@@ -1846,9 +1846,9 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
       const e = c.createGain();
       const lp = c.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = saw ? 700 : 900;
+      lp.frequency.value = saw ? 900 : 1100;
       e.gain.setValueAtTime(0.0001, t);
-      e.gain.exponentialRampToValueAtTime(0.3 * g, t + 0.01);
+      e.gain.exponentialRampToValueAtTime(0.4 * g, t + 0.01);
       e.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       [[saw ? 'sawtooth' : 'triangle', midi + 12, 1], ['sine', midi, 0.6]].forEach((p) => {
         const o = c.createOscillator();
