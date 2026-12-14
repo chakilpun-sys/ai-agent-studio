@@ -408,3 +408,24 @@ test('kegagalan jaringan (DOMException) tidak menutupi pesan asli', async () => 
   assert.match(err.message, /Waktu habis/);
   assert.doesNotMatch(err.message, /only a getter/);
 });
+
+test('semua model 404 -> cari model yang tersedia lalu berhasil', async () => {
+  const P = require('../script-pipeline.js');
+  const dipanggil = [];
+  const fakeFetch = async (url) => {
+    dipanggil.push(url);
+    if (/\/models\?pageSize/.test(url)) {
+      return { ok: true, status: 200, json: async () => ({ models: [
+        { name: 'models/gemini-9.1-flash', supportedGenerationMethods: ['generateContent'] },
+        { name: 'models/gemini-9.1-flash-tts', supportedGenerationMethods: ['generateContent'] },
+        { name: 'models/gemini-9.0-flash-lite', supportedGenerationMethods: ['generateContent'] }
+      ] }) };
+    }
+    if (/gemini-9\.1-flash:/.test(url)) return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'halo' }] } }] }) };
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  const r = await P.callGemini({ apiKey: 'K', prompt: 'x', fetchImpl: fakeFetch, models: ['lama-1', 'lama-2'] });
+  assert.equal(r.text, 'halo');
+  assert.equal(r.model, 'gemini-9.1-flash');
+  assert.ok(!dipanggil.some((u) => /tts/.test(u)), 'model tts tidak boleh dipakai');
+});

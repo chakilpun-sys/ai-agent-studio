@@ -517,7 +517,32 @@
         lastErr = Object.assign(new Error(pesan), { code: (e && typeof e.code === 'string' && e.code) || ERR.LLM_HTTP });
       }
     }
+    // Semua model yang dikenal 404 (nama model berubah/tidak tersedia untuk kunci ini):
+    // tanya Google model apa yang tersedia, lalu coba yang cocok.
+    if (!o._sudahCari && lastErr && /HTTP 404/.test(lastErr.message)) {
+      const tersedia = await cariModelTersedia(f, o.apiKey);
+      const baru = tersedia.filter((n) => models.indexOf(n) === -1).slice(0, 4);
+      if (baru.length) return callGemini(Object.assign({}, o, { models: baru, _sudahCari: true }));
+    }
     throw lastErr || Object.assign(new Error('Semua model gagal'), { code: ERR.LLM_HTTP });
+  }
+
+  let cacheModelTersedia = null;
+  async function cariModelTersedia(f, apiKey) {
+    if (cacheModelTersedia) return cacheModelTersedia;
+    try {
+      const res = await f('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': apiKey } });
+      if (!res.ok) return [];
+      const data = await res.json();
+      const hasil = (data.models || [])
+        .filter((m) => (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1)
+        .map((m) => String(m.name || '').replace(/^models\//, ''))
+        .filter((n) => /^gemini-[\d.]+-flash/.test(n) && !/tts|image|live|audio|embed|robot|exp|preview-\d|vision/.test(n));
+      const ver = (n) => parseFloat((n.match(/^gemini-([\d.]+)/) || [0, 0])[1]) || 0;
+      hasil.sort((x, y) => (ver(y) - ver(x)) || (/lite/.test(x) - /lite/.test(y)));
+      cacheModelTersedia = hasil;
+      return hasil;
+    } catch (_) { return []; }
   }
 
   // ---------- penilaian & contoh few-shot ----------

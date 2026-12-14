@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ai-agent-studio-v7.0-beta5';
+const CACHE_NAME = 'ai-agent-studio-v7.0-beta6';
 const CORE_ASSETS = [
   './',
   './index.html',
