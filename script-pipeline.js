@@ -482,10 +482,11 @@
     if (!f) throw Object.assign(new Error('fetch tidak tersedia'), { code: ERR.LLM_HTTP });
     const models = Array.isArray(o.models) ? o.models : [o.model];
     let lastErr = null;
+    const riwayat = o._riwayat || [];
     for (let m = 0; m < models.length; m++) {
       const model = models[m];
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), o.timeoutMs || 60000) : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), o.timeoutMs || 90000) : null;
       try {
         const res = await f(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
           method: 'POST',
@@ -499,13 +500,14 @@
         if (timer) clearTimeout(timer);
         if (res.status === 429 || res.status === 404 || res.status >= 500) {
           lastErr = Object.assign(new Error(`HTTP ${res.status} (${model})`), { code: res.status === 429 ? ERR.LLM_QUOTA : ERR.LLM_HTTP });
+          riwayat.push(`${model}: HTTP ${res.status}`);
           continue;
         }
         if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} (${model})`), { code: ERR.LLM_HTTP, fatal: true });
         const data = await res.json();
         const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
         const text = (parts || []).map((p) => p.text || '').join('').trim();
-        if (!text) { lastErr = Object.assign(new Error(`Jawaban kosong (${model})`), { code: ERR.LLM_EMPTY }); continue; }
+        if (!text) { lastErr = Object.assign(new Error(`Jawaban kosong (${model})`), { code: ERR.LLM_EMPTY }); riwayat.push(`${model}: jawaban kosong`); continue; }
         if (o.onCall) o.onCall(model);
         return { text, model };
       } catch (e) {
@@ -515,6 +517,7 @@
         const abort = e && e.name === 'AbortError';
         const pesan = abort ? `Waktu habis menunggu Gemini (${model})` : `${(e && e.message) || 'Jaringan gagal'} (${model})`;
         lastErr = Object.assign(new Error(pesan), { code: (e && typeof e.code === 'string' && e.code) || ERR.LLM_HTTP });
+        riwayat.push(`${model}: ${abort ? 'waktu habis' : ((e && e.message) || 'jaringan gagal')}`);
       }
     }
     // Semua model yang dikenal 404 (nama model berubah/tidak tersedia untuk kunci ini):
@@ -522,8 +525,9 @@
     if (!o._sudahCari && lastErr && /HTTP 404/.test(lastErr.message)) {
       const tersedia = await cariModelTersedia(f, o.apiKey);
       const baru = tersedia.filter((n) => models.indexOf(n) === -1).slice(0, 4);
-      if (baru.length) return callGemini(Object.assign({}, o, { models: baru, _sudahCari: true }));
+      if (baru.length) return callGemini(Object.assign({}, o, { models: baru, _sudahCari: true, _riwayat: riwayat }));
     }
+    if (lastErr && riwayat.length > 1) lastErr.message = riwayat.join(' | ');
     throw lastErr || Object.assign(new Error('Semua model gagal'), { code: ERR.LLM_HTTP });
   }
 

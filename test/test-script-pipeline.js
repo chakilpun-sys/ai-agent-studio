@@ -429,3 +429,15 @@ test('semua model 404 -> cari model yang tersedia lalu berhasil', async () => {
   assert.equal(r.model, 'gemini-9.1-flash');
   assert.ok(!dipanggil.some((u) => /tts/.test(u)), 'model tts tidak boleh dipakai');
 });
+
+test('error akhir merangkum semua percobaan model', async () => {
+  const P = require('../script-pipeline.js');
+  const fakeFetch = async (url) => {
+    if (/lama-1/.test(url)) throw new DOMException('x', 'AbortError');
+    return { ok: false, status: 404, json: async () => ({ models: [] }) };
+  };
+  let err;
+  try { await P.callGemini({ apiKey: 'K', prompt: 'x', fetchImpl: fakeFetch, models: ['lama-1', 'lama-2'] }); } catch (e) { err = e; }
+  assert.match(err.message, /lama-1: waktu habis/);
+  assert.match(err.message, /lama-2: HTTP 404/);
+});
