@@ -286,6 +286,12 @@
       word-break: break-word;
     }
 
+    .status-box .titik i { font-style: normal; animation: kedip 1.2s infinite both; }
+    .status-box .titik i:nth-child(2) { animation-delay: .2s; }
+    .status-box .titik i:nth-child(3) { animation-delay: .4s; }
+    .status-box .detik { opacity: .6; font-variant-numeric: tabular-nums; }
+    @keyframes kedip { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+
     .status-box.ok {
       border-color: rgba(16, 185, 129, 0.5);
       background: rgba(16, 185, 129, 0.12);
@@ -461,7 +467,7 @@
   <div class="container">
     <header>
       <div class="brand">
-        <span class="brand-badge">STUDIO v7.0 beta</span>
+        <span class="brand-badge" id="brandBadge">STUDIO v7.0 beta7</span>
         <h1>AI Agent Video Studio</h1>
       </div>
       <button type="button" class="btn-ghost" id="btnResetDraft" style="padding: 6px 10px; font-size: 11px;">🗑️ Reset Draft</button>
@@ -651,6 +657,16 @@
   <script src="adegan.js"></script>
   <script>
     const APP_VERSION = 'v7.0';
+    const APP_BUILD = 'beta7'; // samakan dengan CACHE_NAME di sw.js
+    try {
+      if (window.caches && caches.keys) {
+        caches.keys().then((ks) => {
+          const k = ks.find((x) => x.indexOf('ai-agent-studio-v') === 0);
+          const el = document.getElementById('brandBadge');
+          if (el) el.textContent = `STUDIO v7.0 ${APP_BUILD}` + (k && k.indexOf(APP_BUILD) === -1 ? ' ⚠️ cache lama, muat ulang' : '');
+        });
+      }
+    } catch (_) {}
 
     const NOW = new Date();
     const CURRENT_YEAR = NOW.getFullYear();
@@ -893,9 +909,32 @@
       return pool[niche] || pool.all;
     }
 
+    // Penanda "mesin sedang bekerja": titik tiga berkedip + penghitung detik.
+    let sibukMulai = 0;
+    let sibukTimer = null;
+    const RE_SIBUK = /^(🧠|🎙|☁|⏳|🚀|🔴|🎬|🔍)/u;
     function setStatus(msg, type = '') {
-      statusBox.textContent = msg;
-      statusBox.className = 'status-box' + (type ? ' ' + type : '');
+      const sibuk = !type && RE_SIBUK.test(String(msg));
+      statusBox.className = 'status-box' + (type ? ' ' + type : '') + (sibuk ? ' sibuk' : '');
+      if (!sibuk) {
+        clearInterval(sibukTimer); sibukTimer = null; sibukMulai = 0;
+        statusBox.textContent = msg;
+        return;
+      }
+      if (!sibukMulai) sibukMulai = Date.now();
+      statusBox.textContent = '';
+      const t = document.createElement('span');
+      t.textContent = String(msg).replace(/[.…]+\s*$/, '');
+      const d = document.createElement('span');
+      d.className = 'titik';
+      d.innerHTML = '<i>.</i><i>.</i><i>.</i>';
+      const w = document.createElement('span');
+      w.className = 'detik';
+      statusBox.append(t, d, w);
+      const upd = () => { w.textContent = ' ' + Math.max(0, Math.round((Date.now() - sibukMulai) / 1000)) + ' dtk'; };
+      upd();
+      clearInterval(sibukTimer);
+      sibukTimer = setInterval(upd, 1000);
     }
 
     function invalidateRecordedVideo() {
