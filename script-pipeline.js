@@ -14,7 +14,7 @@
   'use strict';
 
   const VERSION = '1.1.0';
-  const PROMPT_VERSION = 'v2-hook8';
+  const PROMPT_VERSION = 'v3-alur';
 
   const ERR = {
     LLM_HTTP: 'ERR_LLM_HTTP',
@@ -26,9 +26,9 @@
   };
 
   const CONFIG = {
-    minKalimat: 6,
-    maxKalimat: 10,
-    targetKalimat: '8 sampai 9',
+    minKalimat: 5,
+    maxKalimat: 8,
+    targetKalimat: '7',
     maxKataPerKalimat: 14,
     maxKataHook: 8,
     batasKerasHook: 10,
@@ -102,11 +102,14 @@
       'GAYA: ironi dengan sudut pandang terbalik. Saat semua orang menyalahkan satu pihak besar, narator justru pura-pura mendukung atau bersyukur atas kejadiannya, dengan nada datar dan percaya diri. Tiap "alasan" terdengar masuk akal tetapi sebenarnya menyindir cara orang banyak bereaksi (menyalahkan pihak lain, lupa pada keputusan sendiri, ikut-ikutan).',
       'Narator tidak pernah mengaku sedang menyindir dan tetap serius sampai akhir.',
       '',
-      `TULIS ${CONFIG.targetKalimat} kalimat pendek (maksimal 12 kata per kalimat) dengan struktur:`,
-      `1. Hook (TEPAT 1 kalimat, MAKSIMAL ${CONFIG.maxKataHook} kata): pernyataan terbalik yang mengejutkan dan langsung ke inti. Jangan buka dengan "Halo", "Hari ini", atau "Pernah nggak sih".`,
-      '2. Alasan pura-pura (4-5 kalimat): tiap alasan lebih absurd dari sebelumnya; sindiran menunjuk kebiasaan orang banyak, bukan orang tertentu. Pakai aturan tiga: dua hal wajar, hal ketiga absurd.',
-      '3. Punchline (1 kalimat): pembalikan yang membuat orang tertohok, bukan ringkasan.',
-      '4. Penutup (1 kalimat): pertanyaan singkat yang memancing komentar DAN memakai kata kunci dari hook, supaya terasa melingkar ke awal dan penonton ingin menonton ulang.',
+      `TULIS ${CONFIG.targetKalimat} kalimat (tidak lebih), tiap kalimat maksimal 12 kata dan memuat SATU gagasan saja, dengan alur tetap:`,
+      `1. Hook (1 kalimat, MAKSIMAL ${CONFIG.maxKataHook} kata): pernyataan terbalik yang mengejutkan dan langsung ke inti. Jangan buka dengan "Halo", "Hari ini", atau "Pernah nggak sih".`,
+      '2. Konteks (1 kalimat): situasi sehari-hari yang dikenali semua orang, supaya penonton langsung paham ini soal apa.',
+      '3. Tiga petunjuk (3 kalimat): tiga kebiasaan orang banyak yang makin absurd. Dua pertama wajar, yang ketiga paling absurd. Satu kalimat = satu kebiasaan, pakai kata sehari-hari.',
+      '4. Twist (1 kalimat): pembalikan yang membuat orang tertohok, bukan ringkasan.',
+      '5. Penutup (1 kalimat): pertanyaan singkat yang memancing komentar dan memakai kata kunci dari hook.',
+      '',
+      'KEJELASAN: ironi cukup satu lapis. Dilarang metafora bertumpuk, istilah sulit, atau kalimat yang butuh dibaca dua kali. Penonton harus mengerti sekali dengar.',
       '',
       'BATASAN KERAS:',
       '- Pihak yang disalahkan disebut generik ("orang besar itu", "mereka di atas sana"). Jangan sebut nama orang, partai, atau merek sungguhan.',

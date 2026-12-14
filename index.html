@@ -467,7 +467,7 @@
   <div class="container">
     <header>
       <div class="brand">
-        <span class="brand-badge" id="brandBadge">STUDIO v7.0 beta10</span>
+        <span class="brand-badge" id="brandBadge">STUDIO v7.0 beta11</span>
         <h1>AI Agent Video Studio</h1>
       </div>
       <button type="button" class="btn-ghost" id="btnResetDraft" style="padding: 6px 10px; font-size: 11px;">🗑️ Reset Draft</button>
@@ -518,6 +518,7 @@
       <div class="section-head">
         <span class="section-title">🤖 Perintah AI Agent</span>
         <button type="button" class="btn-ghost" id="btnToggleIdeas" style="padding: 5px 10px; font-size: 11.5px;">📰 Berita Terkini ▾</button>
+        <button type="button" class="btn-ghost" id="btnIdeOto" style="padding: 5px 10px; font-size: 11.5px;">🎲 Ide Otomatis</button>
       </div>
 
       <textarea id="topicInput" rows="2" placeholder="Topik / judul berita (pilih dari Berita Terkini, atau ketik sendiri)..."></textarea>
@@ -641,6 +642,13 @@
           <label for="webhookSecretInput">Kode Rahasia Webhook (opsional, samakan dengan STUDIO_SECRET di Apps Script)</label>
           <input type="password" id="webhookSecretInput" autocomplete="off" placeholder="kosongkan bila belum dipakai" />
         </div>
+        <div class="field-group">
+          <label for="captionModeSelect">Gaya caption</label>
+          <select id="captionModeSelect">
+            <option value="kata">Kata-kata besar (1-3 kata, gaya TikTok)</option>
+            <option value="kalimat">Kalimat penuh (lama)</option>
+          </select>
+        </div>
         <button type="button" class="btn-success" id="btnSaveSettings" style="width: 100%; margin-top: 10px;">
           💾 Simpan Pengaturan
         </button>
@@ -661,7 +669,7 @@
   <script src="adegan.js"></script>
   <script>
     const APP_VERSION = 'v7.0';
-    const APP_BUILD = 'beta10'; // samakan dengan CACHE_NAME di sw.js
+    const APP_BUILD = 'beta11'; // samakan dengan CACHE_NAME di sw.js
     try {
       if (window.caches && caches.keys) {
         caches.keys().then((ks) => {
@@ -722,6 +730,7 @@
     const uploadPresetInput = document.getElementById('uploadPresetInput');
     const webhookUrlInput = document.getElementById('webhookUrlInput');
     const webhookSecretInput = document.getElementById('webhookSecretInput');
+    const captionModeSelect = document.getElementById('captionModeSelect');
 
     // Storage Keys
     const LS_SETTINGS = 'ai_studio_v6_settings';
@@ -957,6 +966,7 @@
         if (s.uploadPreset) uploadPresetInput.value = s.uploadPreset;
         if (s.webhookUrl) webhookUrlInput.value = s.webhookUrl;
         if (s.webhookSecret) webhookSecretInput.value = s.webhookSecret;
+        if (s.captionMode) captionModeSelect.value = s.captionMode;
 
         const p = JSON.parse(localStorage.getItem(LS_PREFS) || '{}');
         if (p.theme) themeSelect.value = p.theme;
@@ -999,7 +1009,8 @@
         cloudName: cloudNameInput.value.trim(),
         uploadPreset: uploadPresetInput.value.trim(),
         webhookUrl: webhookUrlInput.value.trim(),
-        webhookSecret: webhookSecretInput.value.trim()
+        webhookSecret: webhookSecretInput.value.trim(),
+        captionMode: captionModeSelect.value
       };
       localStorage.setItem(LS_SETTINGS, JSON.stringify(settings));
       setStatus('✅ Pengaturan API, Cloudinary, dan Webhook berhasil disimpan.', 'ok');
@@ -1042,6 +1053,50 @@
 
     document.getElementById('btnRefreshIdeas').addEventListener('click', () => {
       loadIdeas(true);
+    });
+
+    // ---- Ide Otomatis: pilih berita skor tertinggi yang aman & belum dipakai ----
+    const IDE_LOKAL = [
+      'Orang yang bilang "sebentar lagi sampai" padahal baru keluar rumah',
+      'Grup chat keluarga yang ramai hanya saat ada hoaks baru',
+      'Antre di kasir sambil menghitung ulang belanjaan yang sudah dibeli',
+      'Janji "besok mulai diet" yang selalu besok',
+      'Semua orang kompak menyalahkan sinyal saat telat balas chat',
+      'Rapat yang sebenarnya bisa jadi satu pesan singkat'
+    ];
+    let ideDaftar = [], ideIdx = 0, ideBerita = null;
+    async function ambilBeritaOto() {
+      const base = webhookUrlInput.value.trim();
+      if (!base) return [];
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 15000);
+      try {
+        const res = await fetch(base + (base.includes('?') ? '&' : '?') + 'aksi=berita', { signal: ctl.signal });
+        const data = await res.json();
+        return Array.isArray(data.items) ? data.items.filter((x) => x && x.judul) : [];
+      } catch (_) { return []; } finally { clearTimeout(timer); }
+    }
+    document.getElementById('btnIdeOto').addEventListener('click', async () => {
+      const btn = document.getElementById('btnIdeOto');
+      btn.disabled = true;
+      try {
+        if (!ideDaftar.length) {
+          setStatus('🔍 Mencari ide...');
+          const terpakai = new Set(muatTerpakai());
+          const items = (await ambilBeritaOto())
+            .filter((it) => !it.sensitif && !terpakai.has(kunciBerita(it.judul)))
+            .sort((a, b) => (b.skor || 0) - (a.skor || 0)).slice(0, 3);
+          ideDaftar = items.length
+            ? items.map((it) => ({ topik: String(it.judul).slice(0, 300), fakta: [it.judul, it.ringkas].filter(Boolean).join('. ').slice(0, 900), berita: true }))
+            : IDE_LOKAL.map((t) => ({ topik: t, fakta: '', berita: false }));
+          ideIdx = 0;
+        } else ideIdx = (ideIdx + 1) % ideDaftar.length;
+        const ide = ideDaftar[ideIdx];
+        topicInput.value = ide.topik;
+        faktaInput.value = ide.fakta;
+        savePrefs();
+        setStatus(`🎲 Ide ${ideIdx + 1}/${ideDaftar.length}: ${ide.topik}. ${ide.berita ? 'Periksa Fakta, lalu' : 'Tanpa fakta (naskah tanpa angka). Jika cocok,'} tekan Racik; tekan 🎲 lagi untuk ide lain.`, 'ok');
+      } finally { btn.disabled = false; }
     });
 
     const LS_USED = 'ai_studio_berita_terpakai';
@@ -2225,7 +2280,77 @@ Balas HANYA dengan objek JSON valid sesuai skema berikut:
         if (target < acc + ws[i]) { idx = i; local = (target - acc) / ws[i]; break; }
         acc += ws[i];
       }
+      if (captionModeSelect.value === 'kata') { drawChunkCaption(sentences[idx], local); return; }
       drawRefinedSubtitles(sentences[idx], local, sceneIdx + idx, themeCfg, { cx: 360, startY: SUB_TOP + 26, fontPx: 34, lineH: 46, maxChars: 26 });
+    }
+
+    // Caption gaya TikTok: potongan 1-3 kata, besar, kata kunci (terpanjang) berwarna kuning.
+    function pecahPotongan(text) {
+      const words = String(text).split(/\s+/).filter(Boolean);
+      const out = [];
+      let cur = [];
+      words.forEach((w) => {
+        cur.push(w);
+        const akhir = /[,;:.!?…—]$/.test(w);
+        if (cur.length >= 3 || akhir) { out.push(cur); cur = []; }
+      });
+      if (cur.length) {
+        if (cur.length === 1 && out.length && out[out.length - 1].length < 3) out[out.length - 1].push(cur[0]);
+        else out.push(cur);
+      }
+      return out;
+    }
+    function drawChunkCaption(text, progress) {
+      const chunks = pecahPotongan(text);
+      if (!chunks.length) return;
+      const weigh = (arr) => arr.reduce((sum, w) => {
+        let x = Math.max(3, w.replace(/[^a-zA-Z0-9]/g, '').length);
+        if (/[,;:]$/.test(w)) x += 4.5;
+        if (/[.!?—…]+$/.test(w)) x += 7.5;
+        return sum + x;
+      }, 0);
+      const ws = chunks.map(weigh);
+      const total = ws.reduce((a, b) => a + b, 0) || 1;
+      const target = Math.min(0.9999, Math.max(0, progress)) * total;
+      let acc = 0, ci = chunks.length - 1;
+      for (let i = 0; i < chunks.length; i++) { if (target < acc + ws[i]) { ci = i; break; } acc += ws[i]; }
+      const chunk = chunks[ci];
+      const bersih = (w) => w.replace(/[.,;:!?…—]+$/g, '').toUpperCase();
+      const kata = chunk.map(bersih);
+      let kunci = 0;
+      kata.forEach((w, i) => { if (w.length > kata[kunci].length) kunci = i; });
+      // pilih ukuran font agar muat 680px dalam satu baris, dua baris bila terpaksa
+      let font = 84;
+      ctx.save();
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      const ukur = () => { ctx.font = `900 ${font}px sans-serif`; return kata.map((w) => ctx.measureText(w).width); };
+      let wd = ukur();
+      const gap = () => Math.round(font * 0.28);
+      let lebar = () => wd.reduce((a, b) => a + b, 0) + (kata.length - 1) * gap();
+      while (lebar() > 660 && font > 52) { font -= 4; wd = ukur(); }
+      const baris = [];
+      if (lebar() > 660 && kata.length > 1) {
+        const m = Math.ceil(kata.length / 2);
+        baris.push([0, m], [m, kata.length]);
+      } else baris.push([0, kata.length]);
+      const y0 = SUB_TOP + 96 - (baris.length - 1) * font * 0.55;
+      baris.forEach(([a, b], bi) => {
+        const lw = wd.slice(a, b).reduce((x, y) => x + y, 0) + (b - a - 1) * gap();
+        let x = 360 - lw / 2;
+        const y = y0 + bi * font * 1.1;
+        for (let i = a; i < b; i++) {
+          ctx.font = `900 ${font}px sans-serif`;
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = Math.round(font * 0.16);
+          ctx.strokeStyle = '#000';
+          ctx.strokeText(kata[i], x, y);
+          ctx.fillStyle = i === kunci ? '#facc15' : '#ffffff';
+          ctx.fillText(kata[i], x, y);
+          x += wd[i] + gap();
+        }
+      });
+      ctx.restore();
     }
 
     function drawIdleScreenLegacy() {

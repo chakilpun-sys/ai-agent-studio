@@ -15,10 +15,8 @@ const BAIK = [
   'Akhirnya semua orang kompak: yang salah pasti orang besar di atas sana.',
   'Bukan karena panik beli. Bukan karena ikut-ikutan grup chat.',
   'Pasti mereka, yang entah siapa, tapi pasti punya rencana.',
-  'Naik itu sehat, kata orang yang kemarin bilang turun itu pasti.',
   'Dompet bukan bencana. Itu cuma tabungan yang lagi merenung.',
   'Jadi mari bersyukur: hari ini tidak ada yang rugi, cuma belum untung.',
-  'Pelajarannya sederhana: kalau murah itu hoki kita, kalau mahal salah orang lain.',
   'Kamu tim menyalahkan, atau tim diam-diam cek harga lagi?'
 ];
 
