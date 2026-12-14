@@ -254,6 +254,23 @@ function antriTerurut_(values) {
   return a;
 }
 
+// Hapus satu video ANTRI berdasarkan ID (sekalian hapus file di Cloudinary). Mengembalikan judulnya atau null.
+function hapusAntreanById_(cfg, idTarget) {
+  const sheet = ensureSheetReady(SpreadsheetApp.getActiveSpreadsheet(), cfg.sheetName);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return null;
+  const v = sheet.getRange(2, 1, lastRow - 1, 8).getValues();
+  for (let i = 0; i < v.length; i++) {
+    if ((v[i][0] || '').toString().trim() === idTarget && (v[i][2] || '').toString().trim().toUpperCase() === 'ANTRI') {
+      const judul = (v[i][3] || 'Tanpa Judul').toString();
+      try { hapusVideoCloudinary(cfg, (v[i][7] || '').toString().trim()); } catch (e) {}
+      sheet.deleteRow(i + 2);
+      return judul;
+    }
+  }
+  return null;
+}
+
 function utamakanAntrean_(cfg, idTarget) {
   const sheet = ensureSheetReady(SpreadsheetApp.getActiveSpreadsheet(), cfg.sheetName);
   const lastRow = sheet.getLastRow();
@@ -286,11 +303,12 @@ function kirimDaftarAtur_(cfg) {
     teks += '\n' + (n + 1) + '. ' + (x.p ? '⭐ ' : '') + '<code>' + escapeHtml(id) + '</code>\n    ' +
       escapeHtml((r[3] || 'Tanpa Judul').toString().substring(0, 60));
     tombol.push([
-      { text: '🚀 Post #' + (n + 1), callback_data: 'post:' + id },
-      { text: '⬆️ Utamakan #' + (n + 1), callback_data: 'top:' + id }
+      { text: '🚀 Post ' + (n + 1), callback_data: 'post:' + id },
+      { text: '⬆️ Utama ' + (n + 1), callback_data: 'top:' + id },
+      { text: '🗑️ Hapus ' + (n + 1), callback_data: 'del:' + id }
     ]);
   });
-  teks += '\n\n<i>Post = langsung tayang sekarang (jadwal 19.00 hari ini dilewati). Utamakan = jadi yang tayang berikutnya.</i>';
+  teks += '\n\n<i>Post = tayang sekarang (jadwal 19.00 hari ini dilewati). Utama = jadi tayang berikutnya. Hapus = buang dari antrean (ada konfirmasi).</i>';
   tgApiCall(cfg, 'sendMessage', {
     chat_id: cfg.tgChatId, text: teks, parse_mode: 'HTML', disable_web_page_preview: true,
     reply_markup: { inline_keyboard: tombol }
@@ -469,6 +487,26 @@ function handleTelegramUpdate(cfg, update) {
       tgApiCall(cfg, 'answerCallbackQuery', { callback_query_id: cb.id, text: '⏳ Memproses ' + idPost, show_alert: false });
       const hasil = prosesJadwalHarian({ manual: true, id: idPost });
       if (!hasil.ok) kirimPesanMenu(cfg, '⚠️ ' + escapeHtml(hasil.msg));
+    } else if (cbData.indexOf('del:') === 0) {
+      const idDel = cbData.replace('del:', '').trim();
+      tgApiCall(cfg, 'answerCallbackQuery', { callback_query_id: cb.id });
+      tgApiCall(cfg, 'sendMessage', {
+        chat_id: cfg.tgChatId, parse_mode: 'HTML',
+        text: '🗑️ Yakin hapus <code>' + escapeHtml(idDel) + '</code> dari antrean? File videonya di Cloudinary ikut terhapus.',
+        reply_markup: { inline_keyboard: [[
+          { text: '✅ Ya, hapus', callback_data: 'delok:' + idDel },
+          { text: '↩️ Batal', callback_data: 'delno' }
+        ]] }
+      });
+    } else if (cbData.indexOf('delok:') === 0) {
+      const idOk = cbData.replace('delok:', '').trim();
+      const judulDel = hapusAntreanById_(cfg, idOk);
+      tgApiCall(cfg, 'answerCallbackQuery', { callback_query_id: cb.id, text: judulDel ? '🗑️ Terhapus' : '⚠️ Tidak ada di antrean', show_alert: false });
+      tgApiCall(cfg, 'editMessageReplyMarkup', { chat_id: chatId, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: judulDel ? '🗑️ Sudah dihapus' : '⚠️ Tidak ditemukan', callback_data: 'noop' }]] } });
+      kirimDaftarAtur_(cfg);
+    } else if (cbData === 'delno') {
+      tgApiCall(cfg, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'Dibatalkan' });
+      tgApiCall(cfg, 'editMessageReplyMarkup', { chat_id: chatId, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: '↩️ Dibatalkan', callback_data: 'noop' }]] } });
     } else if (cbData.indexOf('top:') === 0) {
       const idTop = cbData.replace('top:', '').trim();
       const oke = utamakanAntrean_(cfg, idTop);
@@ -502,7 +540,8 @@ function handleTelegramUpdate(cfg, update) {
   } else if (text === '/retry' || text === '🔄 Reset Error') {
     kirimPesanMenu(cfg, resetStatusError(cfg));
   } else if (text === '/hapus' || text === '🗑️ Hapus Stok') {
-    kirimPesanMenu(cfg, hapusStokTerbaru(cfg));
+    // Menu lama diganti: hapus sekarang lewat tombol 🗑️ di Atur Antrean (bisa pilih yang mana saja).
+    kirimDaftarAtur_(cfg);
   } else if (text === '/cek' || text === '⚙️ Status Sistem') {
     kirimPesanMenu(cfg, cekStatusSistem(cfg));
   } else {
@@ -865,8 +904,7 @@ function getMainKeyboard() {
     keyboard: [
       ['📦 Cek Stok', '📊 Rekap Tayang'],
       ['🚀 Post Sekarang', '📋 Atur Antrean'],
-      ['🔄 Reset Error'],
-      ['🗑️ Hapus Stok', '⚙️ Status Sistem']
+      ['🔄 Reset Error', '⚙️ Status Sistem']
     ],
     resize_keyboard: true,
     is_persistent: true
@@ -1099,7 +1137,7 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.aksi === 'berita') return ambilBerita_();
   return jsonResponse({
     ok: true,
-    service: 'AutoPost Studio Bridge v2F (Atur Antrean + Post Pilihan + Auto-Clean Cloudinary + YT + FB + TT)',
+    service: 'AutoPost Studio Bridge v2F (Atur Antrean + Post/Utama/Hapus Pilihan + Auto-Clean Cloudinary + YT + FB + TT)',
     status: 'Aktif'
   });
 }
